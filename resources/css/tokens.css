@@ -104,42 +104,131 @@
     --color-sun-700: #F2B866;
 }
 
-/* The banner across the top of every page (layouts/app-frame): the municipal
-   hall photo, framed on the building with the sky above it running up behind
-   the top bar. The element supplies the image itself, since only Blade knows
-   its URL. The dashboard's is taller and shows more of the lawn. */
+/* Hall at left, municipal green at right, and the transparent mayor portrait
+   crossing the join. Shared by the Tailwind and AdminLTE shells. */
 @layer components {
     .shell-banner {
-        background-position: 62% 50%;
-        background-repeat: no-repeat;
-        background-size: cover;
+        min-height: 15rem;
     }
 
     .shell-banner--tall {
-        background-position: 62% 58%;
+        min-height: 21rem;
     }
 
-    /* Over it, a wash dark on the left where the words are and clear over
-       the building, a shade along the top so the top bar's icons read
-       against the sky, and a darker foot. On a phone the words run the full
-       width, so the wash does too. */
-    .shell-wash {
-        background-image:
-            linear-gradient(to bottom, rgb(0 0 0 / .32), transparent 5.5rem),
-            linear-gradient(to top, color-mix(in oklab, var(--color-forest-950) 45%, transparent), transparent 45%),
-            linear-gradient(to right,
-                color-mix(in oklab, var(--color-forest-950) 82%, transparent),
-                color-mix(in oklab, var(--color-forest-950) 48%, transparent) 42%,
-                transparent 75%);
+    .shell-banner-photo,
+    .shell-banner-wash,
+    .shell-banner-graphic {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+    }
+
+    .shell-banner-photo {
+        z-index: 0;
+        left: 0;
+        right: 30%;
+        background-position: center 54%;
+        background-size: cover;
+        background-repeat: no-repeat;
+    }
+
+    .shell-banner-wash {
+        z-index: 1;
+        left: 0;
+        right: 30%;
+        background: linear-gradient(to bottom, rgb(6 28 18 / .22), transparent 35%, rgb(6 28 18 / .48));
+    }
+
+    .shell-banner-graphic {
+        z-index: 2;
+        left: 61%;
+        right: 0;
+        overflow: hidden;
+        background:
+            radial-gradient(circle at 70% 34%, rgb(38 128 72 / .35) 0 37%, transparent 37.5%),
+            linear-gradient(120deg, #17663a, #0a2a1a 76%);
+        box-shadow: -18px 0 40px rgb(10 42 26 / .2);
+    }
+
+    .shell-banner-graphic::before {
+        content: "";
+        position: absolute;
+        width: 110%;
+        aspect-ratio: 1;
+        top: -95%;
+        right: -38%;
+        border: 2px solid rgb(206 234 201 / .11);
+        border-radius: 50%;
+    }
+
+    .shell-banner-graphic::after {
+        content: "";
+        position: absolute;
+        width: 125%;
+        height: 42%;
+        left: 10%;
+        bottom: -29%;
+        border-top: 3px solid rgb(239 144 23 / .75);
+        border-radius: 50%;
+        transform: rotate(-9deg);
+    }
+
+    .shell-banner-mayor {
+        position: absolute;
+        z-index: 3;
+        left: 39%;
+        bottom: -1px;
+        display: block;
+        width: auto;
+        max-width: none;
+        height: 96%;
+        object-fit: contain;
+        filter: drop-shadow(8px 8px 12px rgb(5 32 17 / .24));
+    }
+
+    .shell-banner-content {
+        position: relative;
+        z-index: 4;
+        display: flex;
+        min-height: 15rem;
+        max-width: 41%;
+        flex-direction: column;
+        justify-content: flex-end;
+    }
+
+    .shell-banner--tall .shell-banner-content {
+        min-height: 21rem;
+    }
+
+    .shell-banner-date {
+        position: absolute;
+        right: 1.5rem;
+        bottom: 1.25rem;
+        z-index: 5;
+        display: inline-flex;
+        align-items: center;
+        gap: .5rem;
+        margin: 0;
+        padding: .55rem .8rem;
+        border: 1px solid rgb(255 255 255 / .16);
+        border-radius: .65rem;
+        background: rgb(5 36 21 / .65);
+        box-shadow: 0 4px 16px rgb(0 0 0 / .12);
+        font-size: .75rem;
+        font-weight: 600;
+        white-space: nowrap;
+        backdrop-filter: blur(8px);
     }
 
     @media (width < 40rem) {
-        .shell-wash {
-            background-image:
-                linear-gradient(to bottom, rgb(0 0 0 / .32), transparent 5.5rem),
-                linear-gradient(to right,
-                    color-mix(in oklab, var(--color-forest-950) 82%, transparent),
-                    color-mix(in oklab, var(--color-forest-950) 62%, transparent));
-        }
+        .shell-banner { min-height: 13rem; }
+        .shell-banner--tall { min-height: 15rem; }
+        .shell-banner-photo, .shell-banner-wash { right: 25%; }
+        .shell-banner-graphic { left: 58%; }
+        .shell-banner-mayor { left: 30%; height: 72%; }
+        .shell-banner:not(.shell-banner--tall) .shell-banner-mayor { left: auto; right: 2%; height: 54%; }
+        .shell-banner-content { min-height: 13rem; max-width: 76%; }
+        .shell-banner--tall .shell-banner-content { min-height: 15rem; }
+        .shell-banner-date { right: .65rem; bottom: .6rem; padding: .4rem .55rem; font-size: .65rem; }
     }
 }

@@ -40,25 +40,21 @@
         @include('layouts.app-topbar')
     </div>
 
-    {{-- The banner pairs the municipal hall with the mayor's portrait. It
-         carries the breadcrumb and the page's `hero` section;
-         a page with none is named from the breadcrumb. The dashboard draws a
-         taller one for its greeting. --}}
-    <section class="shell-banner relative isolate -mt-19 overflow-hidden bg-forest-900 text-white print:hidden {{ $isDashboard ? 'shell-banner--tall' : '' }}"
-             style="background-image: url('{{ asset('images/mabinay-hall-wide.png') }}')">
-        <div class="shell-wash pointer-events-none absolute inset-0 -z-10"></div>
+    {{-- The hall, mayor cutout and green municipal panel share one banner. --}}
+    <section class="shell-banner relative isolate -mt-19 overflow-hidden bg-forest-900 text-white print:hidden {{ $isDashboard ? 'shell-banner--tall' : '' }}">
+        <div class="shell-banner-photo pointer-events-none" style="background-image: url('{{ asset('images/mabinay-hall-wide.png') }}')"></div>
+        <div class="shell-banner-wash pointer-events-none"></div>
+        <div class="shell-banner-graphic pointer-events-none" aria-hidden="true"></div>
+        <img src="{{ asset('template/img/mayor.png') }}" alt="" width="1041" height="1044"
+             class="shell-banner-mayor pointer-events-none" aria-hidden="true">
 
-        <div class="pointer-events-none absolute right-3 bottom-3 z-0 size-16 sm:right-6 sm:bottom-5 sm:size-20 lg:right-8 lg:size-24 {{ $isDashboard ? 'size-20 sm:size-44 lg:size-52' : '' }}" aria-hidden="true">
-            <div class="absolute inset-1 rounded-full bg-sun-500/35 blur-xl sm:blur-2xl"></div>
-            <div class="relative size-full overflow-hidden rounded-full border-[3px] border-white/85 bg-cream shadow-xl shadow-forest-950/40 ring-1 ring-sun-500/60 sm:border-4">
-                <img src="{{ asset('template/img/mayor.png') }}" alt="" width="1041" height="1044"
-                     class="size-full object-cover object-[50%_38%]">
-            </div>
-        </div>
+        @if($isDashboard)
+            <p class="shell-banner-date"><i class="fas fa-calendar-days" aria-hidden="true"></i>{{ now('Asia/Manila')->format('D, M d, Y') }}</p>
+        @endif
 
-        <div class="px-4 pt-22 pb-7 sm:px-6 lg:px-8 {{ $isDashboard ? 'flex min-h-64 flex-col justify-end pb-6 sm:min-h-80 sm:pb-10 lg:min-h-88' : '' }}">
+        <div class="shell-banner-content px-4 pt-22 pb-7 sm:px-6 lg:px-8">
             @unless($isDashboard)
-                <nav aria-label="Breadcrumb" class="mb-2 pr-20 sm:pr-24 lg:pr-28">
+                <nav aria-label="Breadcrumb" class="mb-2">
                     <ol class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-medium text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/.4)]">
                         <li class="shrink-0">
                             <a href="{{ route('dashboard') }}" title="Dashboard" aria-label="Dashboard"
@@ -91,15 +87,14 @@
                         @endif
                     </ol>
                 </nav>
+                <div class="relative z-10 [text-shadow:0_1px_3px_rgb(0_0_0/.35)]">
+                    @hasSection('hero')
+                        @yield('hero')
+                    @else
+                        <h1 class="font-display text-3xl font-bold tracking-tight sm:text-4xl">{{ $title ?? (last($crumbs)['label'] ?? 'HRIS') }}</h1>
+                    @endif
+                </div>
             @endunless
-
-            <div class="relative z-10 pr-20 [text-shadow:0_1px_3px_rgb(0_0_0/.35)] sm:pr-24 lg:pr-28 {{ $isDashboard ? 'pr-22 sm:pr-48 lg:pr-56' : '' }}">
-                @hasSection('hero')
-                    @yield('hero')
-                @else
-                    <h1 class="font-display text-3xl font-bold tracking-tight sm:text-4xl">{{ $title ?? (last($crumbs)['label'] ?? 'HRIS') }}</h1>
-                @endif
-            </div>
         </div>
     </section>
 

@@ -1,5 +1,5 @@
 {{--
-    Top bar for layouts/app: sidebar toggle and search on the left;
+    Top bar for layouts/app: sidebar toggle on the left; search,
     applications, notifications, interview ratings and the account menu on
     the right. The breadcrumb is in the banner beneath it (layouts/app-frame).
 
@@ -37,14 +37,18 @@
         <span class="font-display text-lg font-semibold tracking-tight text-white [text-shadow:0_1px_2px_rgb(0_0_0/.35)]">HRIS</span>
     </a>
 
-    <label class="relative ml-1 hidden min-w-0 max-w-md flex-1 md:block">
-        <span class="sr-only">Search the HRIS</span>
-        <i class="fas fa-magnifying-glass pointer-events-none absolute top-1/2 left-5 -translate-y-1/2 text-forest-900"></i>
-        <input type="search" id="globalSearch" placeholder="Search employee, office, or report..." autocomplete="off"
-               class="h-11 w-full rounded-full border border-white/60 bg-white/95 pr-5 pl-12 text-[15px] text-ink shadow-sm shadow-forest-950/20 outline-none transition placeholder:text-ink/50 focus:border-white focus:bg-white focus:ring-4 focus:ring-white/25">
-    </label>
-
     <div class="ml-auto flex shrink-0 items-center gap-2 pl-3">
+        <div class="sm:relative">
+            <button type="button" data-menu-button aria-controls="searchMenu" aria-expanded="false" aria-label="Search pages" title="Search pages" class="{{ $barButton }}">
+                <i class="fas fa-magnifying-glass"></i>
+            </button>
+            <div id="searchMenu" data-menu hidden class="{{ $barPanel }} p-4 sm:w-80">
+                <label for="globalSearch" class="mb-2 block text-sm font-semibold">Search pages</label>
+                <input type="search" id="globalSearch" placeholder="Type a page name and press Enter" autocomplete="off"
+                       class="h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink outline-none focus:border-forest-600 focus:ring-4 focus:ring-forest-600/15">
+            </div>
+        </div>
+
         {{-- Theme. The two icons are wrapped because Font Awesome's own
              display rule beats a display utility on the <i> itself. --}}
         <button type="button" id="themeToggle" aria-label="Switch to dark theme" title="Switch theme" class="{{ $barButton }} hidden">

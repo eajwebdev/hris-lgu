@@ -8,24 +8,13 @@
     $cardTitle = 'font-display text-lg font-semibold tracking-tight';
 @endphp
 
-{{-- Drawn on the tall banner layouts/app-frame gives the dashboard. --}}
-@section('hero')
-    <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <div>
-            <h1 class="max-w-lg font-display text-[2rem]/[.95] font-bold tracking-tight sm:text-5xl/[.92]">
-                Maayong adlaw,<br><span class="text-[#79ef73]">{{ $guard === 'employee' ? $viewerFirstName : 'System' }}.</span>
-            </h1>
-            <p class="mt-2 max-w-md text-sm/relaxed text-white/90 sm:mt-3 sm:text-lg/relaxed">
-                Human Resource Information System<br>Municipality of Mabinay
-            </p>
-        </div>
-        <p class="inline-flex items-center gap-2.5 rounded-xl bg-forest-950/75 px-3 py-2 text-[13px] font-semibold shadow-lg backdrop-blur [text-shadow:none] sm:gap-3 sm:px-4 sm:py-3 sm:text-sm">
-            <i class="fas fa-calendar-days"></i>{{ now('Asia/Manila')->format('D, M d, Y') }}
-        </p>
-    </div>
-@endsection
-
 @section('body')
+<section class="mb-5 rounded-2xl border border-line bg-surface px-5 py-4 sm:px-6 sm:py-5">
+    <h1 class="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+        Maayong adlaw, <span class="text-forest-700">{{ $guard === 'employee' ? $viewerFirstName : 'System' }}.</span>
+    </h1>
+    <p class="mt-1 text-sm text-ink/60">Human Resource Information System · Municipality of Mabinay</p>
+</section>
 @include('partials.event-calendar')
 @if($guard == 'employee')
     @php
