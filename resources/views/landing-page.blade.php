@@ -27,7 +27,7 @@
                 justify-content: center;
                 align-items: center;
                 font-family: 'Source Sans Pro', sans-serif;
-                background: url('{{ asset('template/img/landing-page-bg.jpg') }}') no-repeat center center fixed;
+                background: url('{{ asset('images/mabinay-hall-wide.png') }}') no-repeat center center fixed;
                 background-size: cover;
                 overflow: hidden;
             }
@@ -100,7 +100,7 @@
                 <div class="col-md-4 col-sm-6 mb-4" id="hris">
                     <a href="{{ route('getLogin', Crypt::encrypt('012-324-567')) }}">
                         <div class="position-relative" style="min-height: 180px;">
-                            <img src="{{ asset('template/img/login-bg.jpg') }}" alt="HRIS" class="img-fluid" style="border-radius: 10px;">
+                            <img src="{{ asset('images/mabinay-hall-wide.png') }}" alt="Mabinay Municipal Hall" class="img-fluid" style="border-radius: 10px;">
                             <div class="ribbon-wrapper ribbon-xl">
                                 <div class="ribbon bg-success text-xl">
                                     HRIS

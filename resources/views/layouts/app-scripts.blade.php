@@ -16,16 +16,79 @@
         try { localStorage.setItem('hris.sidebar', collapsed ? 'collapsed' : 'open'); } catch (e) {}
     }
 
-    // Below lg the toggle is hidden and the bottom bar's "More" opens the drawer.
-    var moreButton = document.querySelector('[data-drawer-open]');
-
     function setDrawer(open) {
         if (open) { root.dataset.drawer = 'open'; } else { delete root.dataset.drawer; }
-        if (moreButton) { moreButton.setAttribute('aria-expanded', open ? 'true' : 'false'); }
     }
 
-    if (moreButton) {
-        moreButton.addEventListener('click', function () { setDrawer(root.dataset.drawer !== 'open'); });
+    /* ------------------------------------------------- the "More" sheet */
+    // Phones: the bottom bar's "More" slides the rest of the menu up from the
+    // bottom (layouts/app-frame). Closing plays the slide back down before
+    // the dialog actually closes.
+    var sheet = document.getElementById('moreSheet');
+    var sheetButton = document.querySelector('[data-sheet-open="moreSheet"]');
+
+    function openSheet() {
+        if (!sheet || sheet.open) return;
+        delete sheet.dataset.closing;
+        sheet.style.transform = '';
+        sheet.showModal();
+        sheet.focus(); // the sheet, not its ✕, so nothing looks pre-selected
+        sheetButton && sheetButton.setAttribute('aria-expanded', 'true');
+    }
+
+    function closeSheet(instantly) {
+        if (!sheet || !sheet.open || sheet.dataset.closing !== undefined) return;
+        var done = function () {
+            delete sheet.dataset.closing;
+            sheet.style.transform = '';
+            sheet.close();
+            sheetButton && sheetButton.setAttribute('aria-expanded', 'false');
+        };
+        var still = instantly || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (still) { done(); return; }
+        sheet.dataset.closing = '';
+        sheet.addEventListener('animationend', done, { once: true });
+        setTimeout(function () { if (sheet.open) { done(); } }, 400); // in case no animation runs
+    }
+
+    if (sheet && sheetButton) {
+        sheetButton.addEventListener('click', openSheet);
+        sheet.querySelector('[data-sheet-close]').addEventListener('click', function () { closeSheet(); });
+
+        // Escape: play the slide instead of the dialog's own instant close.
+        sheet.addEventListener('cancel', function (event) { event.preventDefault(); closeSheet(); });
+
+        // A tap on the dimmed page lands on the dialog itself, outside its box.
+        sheet.addEventListener('click', function (event) {
+            if (event.target !== sheet) return;
+            var box = sheet.getBoundingClientRect();
+            if (event.clientY < box.top) { closeSheet(); }
+        });
+
+        // Swipe down on the handle or the header.
+        var drag = sheet.querySelector('[data-sheet-drag]');
+        var startY = null;
+        drag.addEventListener('pointerdown', function (event) {
+            startY = event.clientY;
+            drag.setPointerCapture(event.pointerId);
+            sheet.style.transition = 'none';
+        });
+        drag.addEventListener('pointermove', function (event) {
+            if (startY === null) return;
+            sheet.style.transform = 'translateY(' + Math.max(0, event.clientY - startY) + 'px)';
+        });
+        var endDrag = function (event) {
+            if (startY === null) return;
+            var moved = event.clientY - startY;
+            startY = null;
+            sheet.style.transition = '';
+            if (moved > 90) { closeSheet(); } else { sheet.style.transform = ''; }
+        };
+        drag.addEventListener('pointerup', endDrag);
+        drag.addEventListener('pointercancel', endDrag);
+
+        // Back to this page from the browser's cache: not with the sheet up.
+        window.addEventListener('pageshow', function (event) { if (event.persisted) { closeSheet(true); } });
     }
 
     document.addEventListener('keydown', function (event) {
@@ -57,6 +120,50 @@
             }
         });
     });
+
+    /* ----------------------------------------------------- page to page */
+    // The line along the top (resources/css/motion.css) starts the moment a
+    // link or form takes the page elsewhere, so a slow page still answers
+    // the tap at once. It goes again if the browser brings the page back
+    // from its cache (Back), and on its own after a while in case the
+    // "navigation" was a download.
+    var progress = document.getElementById('navProgress');
+    var progressTimer;
+
+    function startProgress() {
+        if (!progress) return;
+        progress.removeAttribute('data-active');
+        void progress.offsetWidth; // restart the animation
+        progress.setAttribute('data-active', '');
+        clearTimeout(progressTimer);
+        progressTimer = setTimeout(stopProgress, 15000);
+    }
+
+    function stopProgress() {
+        if (progress) { progress.removeAttribute('data-active'); }
+    }
+
+    document.addEventListener('click', function (event) {
+        var link = event.target.closest('a[href]');
+        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (link.target && link.target !== '_self') return;
+        if (link.hasAttribute('download') || link.dataset.noProgress !== undefined) return;
+
+        var url = new URL(link.href, location.href);
+        if (url.origin !== location.origin || !/^https?:$/.test(url.protocol)) return;
+        // Only a jump within this page.
+        if (url.pathname === location.pathname && url.search === location.search && url.hash) return;
+
+        startProgress();
+    });
+
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (event.defaultPrevented || (form.target && form.target !== '_self')) return;
+        startProgress();
+    });
+
+    window.addEventListener('pageshow', stopProgress);
 
     /* ------------------------------------------------------------- top bar */
     // Clear while it sits on the banner photo; solid once the page has

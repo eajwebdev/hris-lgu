@@ -23,7 +23,7 @@ class BottomNavTest extends TestCase
 
         $this->get('/dashboard')->assertOk()
             ->assertSee('id="bottomNav"', false)
-            ->assertSee('data-drawer-open', false)
+            ->assertSee('data-sheet-open="moreSheet"', false)
             ->assertSeeInOrder(['id="bottomNav"', 'Home', 'DTR', 'Employees', 'Leave', 'More'], false);
 
         $this->assertSame(['Home', 'DTR', 'Employees', 'Leave'], $this->tabs());
@@ -60,6 +60,27 @@ class BottomNavTest extends TestCase
         // Settings has no tab of its own, so "More" is lit (its icon in the disc).
         $bar = $this->bar($this->get('/settings')->assertOk()->getContent());
         $this->assertStringNotContainsString('aria-current="page"', $bar);
-        $this->assertMatchesRegularExpression('~data-drawer-open[^>]*font-semibold~s', $bar);
+        $this->assertMatchesRegularExpression('~data-sheet-open="moreSheet"[^>]*font-semibold~s', $bar);
+    }
+
+    public function test_more_opens_a_sheet_of_every_other_page(): void
+    {
+        $this->actingAs(User::where('role', 'Administrator')->firstOrFail(), 'web');
+
+        $html = $this->get('/dashboard')->assertOk()->getContent();
+        preg_match('~<dialog id="moreSheet".*?</dialog>~s', $html, $match);
+        $sheet = $match[0] ?? '';
+        $this->assertNotSame('', $sheet, 'the sheet is on the page');
+
+        // Pages that are not tabs, the Careers submenu opened out into tiles...
+        foreach (['Offices', 'Tardiness', 'SPMS', 'Positions &amp; Vacancies', 'Applications', 'Selection Board', 'Users', 'Settings'] as $page) {
+            $this->assertStringContainsString('>' . $page . '</span>', $sheet, $page);
+        }
+        // ...but not the tabs themselves, nor the submenu's own "#" parent.
+        foreach (['DTR', 'Employees', 'Leave', 'Careers'] as $tab) {
+            $this->assertStringNotContainsString('>' . $tab . '</span>', $sheet, $tab);
+        }
+        $this->assertStringNotContainsString('href="#"', $sheet);
+        $this->assertStringContainsString('Sign out', $sheet);
     }
 }

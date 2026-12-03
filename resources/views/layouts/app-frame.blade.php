@@ -14,6 +14,9 @@
     and Tailwind keeps the frame. On layouts/app it is an inert wrapper.
     $pageClass adds classes to it (layouts/master passes AdminLTE's `content`).
 --}}
+{{-- Along the top while the next page loads (resources/css/motion.css). --}}
+<div id="navProgress" aria-hidden="true"></div>
+
 {{-- Dims the page behind the off-canvas sidebar on phones --}}
 <div id="sidebarBackdrop" class="fixed inset-0 z-30 hidden bg-forest-950/50 drawer:block"></div>
 
@@ -37,17 +40,25 @@
         @include('layouts.app-topbar')
     </div>
 
-    {{-- The banner: the municipal hall across the full width, slid up under
-         the top bar. It carries the breadcrumb and the page's `hero` section;
+    {{-- The banner pairs the municipal hall with the mayor's portrait. It
+         carries the breadcrumb and the page's `hero` section;
          a page with none is named from the breadcrumb. The dashboard draws a
          taller one for its greeting. --}}
     <section class="shell-banner relative isolate -mt-19 overflow-hidden bg-forest-900 text-white print:hidden {{ $isDashboard ? 'shell-banner--tall' : '' }}"
              style="background-image: url('{{ asset('images/mabinay-hall-wide.png') }}')">
         <div class="shell-wash pointer-events-none absolute inset-0 -z-10"></div>
 
-        <div class="px-4 pt-22 pb-7 sm:px-6 lg:px-8 {{ $isDashboard ? 'flex min-h-80 flex-col justify-end pb-10 sm:min-h-88' : '' }}">
+        <div class="pointer-events-none absolute right-3 bottom-3 z-0 size-16 sm:right-6 sm:bottom-5 sm:size-20 lg:right-8 lg:size-24 {{ $isDashboard ? 'size-20 sm:size-44 lg:size-52' : '' }}" aria-hidden="true">
+            <div class="absolute inset-1 rounded-full bg-sun-500/35 blur-xl sm:blur-2xl"></div>
+            <div class="relative size-full overflow-hidden rounded-full border-[3px] border-white/85 bg-cream shadow-xl shadow-forest-950/40 ring-1 ring-sun-500/60 sm:border-4">
+                <img src="{{ asset('template/img/mayor.png') }}" alt="" width="1041" height="1044"
+                     class="size-full object-cover object-[50%_38%]">
+            </div>
+        </div>
+
+        <div class="px-4 pt-22 pb-7 sm:px-6 lg:px-8 {{ $isDashboard ? 'flex min-h-64 flex-col justify-end pb-6 sm:min-h-80 sm:pb-10 lg:min-h-88' : '' }}">
             @unless($isDashboard)
-                <nav aria-label="Breadcrumb" class="mb-2">
+                <nav aria-label="Breadcrumb" class="mb-2 pr-20 sm:pr-24 lg:pr-28">
                     <ol class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-medium text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/.4)]">
                         <li class="shrink-0">
                             <a href="{{ route('dashboard') }}" title="Dashboard" aria-label="Dashboard"
@@ -82,7 +93,7 @@
                 </nav>
             @endunless
 
-            <div class="[text-shadow:0_1px_3px_rgb(0_0_0/.35)]">
+            <div class="relative z-10 pr-20 [text-shadow:0_1px_3px_rgb(0_0_0/.35)] sm:pr-24 lg:pr-28 {{ $isDashboard ? 'pr-22 sm:pr-48 lg:pr-56' : '' }}">
                 @hasSection('hero')
                     @yield('hero')
                 @else
@@ -114,17 +125,19 @@
      drawer, which is also where everything else in the menu lives. Below the
      drawer's backdrop (z-30), so an open drawer dims it with the page. --}}
 @php
-    $tab = 'flex h-full w-full cursor-pointer flex-col items-center justify-end gap-1 px-1 pb-2 text-[11px] leading-none font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sun-500';
+    $tab = 'flex h-full w-full cursor-pointer flex-col items-center justify-end gap-1 px-1 pb-2.5 text-[11px] leading-none font-medium transition-[color,transform] duration-150 select-none active:scale-92 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sun-500 [-webkit-tap-highlight-color:transparent]';
     $tabIdle = 'text-ink/55 hover:text-forest-900';
     $tabOn = 'font-semibold text-forest-900';
     $iconIdle = 'grid size-7 place-items-center text-[17px]';
     // The current tab's icon rises out of the bar in a green disc; the ring
-    // in the bar's own colour cuts the notch around it.
-    $iconOn = 'grid size-13 -translate-y-3 place-items-center rounded-full bg-forest-900 text-lg text-cream shadow-lg shadow-forest-950/25 ring-4 ring-surface';
+    // in the bar's own colour cuts the notch around it. The negative margin
+    // keeps it the height of an idle icon in the row: grown in place, it
+    // stretched the row past the bar and pushed every label off the screen.
+    $iconOn = 'grid size-12 -mt-5 place-items-center rounded-full bg-forest-900 text-lg text-cream shadow-lg shadow-forest-950/30 ring-4 ring-surface';
 @endphp
 <nav id="bottomNav" aria-label="Quick navigation"
-     class="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/.06)] lg:hidden print:hidden">
-    <ul class="mx-auto grid h-16 max-w-xl auto-cols-fr grid-flow-col">
+     class="fixed inset-x-0 bottom-0 z-20 rounded-t-2xl border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgb(0_0_0/.08)] lg:hidden print:hidden">
+    <ul class="mx-auto grid h-16 max-w-xl auto-cols-fr grid-flow-col grid-rows-[4rem]">
         @foreach($bottomNav['items'] as $item)
             <li>
                 <a href="{{ $item['url'] }}" title="{{ $item['title'] }}" @if($item['active']) aria-current="page" @endif
@@ -135,7 +148,7 @@
             </li>
         @endforeach
         <li>
-            <button type="button" data-drawer-open aria-controls="appSidebar" aria-expanded="false"
+            <button type="button" data-sheet-open="moreSheet" aria-controls="moreSheet" aria-haspopup="dialog" aria-expanded="false"
                     class="{{ $tab }} {{ $bottomNav['moreActive'] ? $tabOn : $tabIdle }}">
                 <span class="{{ $bottomNav['moreActive'] ? $iconOn : $iconIdle }}"><i class="fas fa-table-cells-large"></i></span>
                 <span>More</span>
@@ -143,6 +156,63 @@
         </li>
     </ul>
 </nav>
+
+{{-- "More" on a phone: the rest of the menu as a sheet that slides up from
+     the bottom, one tile per page (more_menu()). A <dialog>, so it takes
+     focus, closes on Escape and leaves the page inert behind it; the shell
+     script also closes it on a tap outside or a swipe down, and the slide is
+     in resources/css/motion.css. --}}
+<dialog id="moreSheet" autofocus tabindex="-1" aria-labelledby="moreSheetTitle"
+        class="fixed inset-x-0 outline-none top-auto bottom-0 m-0 max-h-[88dvh] w-full max-w-none overflow-hidden rounded-t-[1.75rem] border-0 bg-paper p-0 text-ink shadow-2xl shadow-forest-950/30 backdrop:bg-forest-950/55 backdrop:backdrop-blur-[2px] lg:hidden print:hidden">
+    <div class="flex max-h-[88dvh] flex-col">
+        {{-- The handle and the header are where a swipe down starts. --}}
+        <div data-sheet-drag class="shrink-0 touch-none px-5 pt-2.5 pb-3">
+            <span class="mx-auto block h-1.5 w-12 rounded-full bg-ink/15" aria-hidden="true"></span>
+            <div class="mt-3 flex items-center justify-between gap-4">
+                <h2 id="moreSheetTitle" class="font-display text-2xl font-bold tracking-tight">Menu</h2>
+                <button type="button" data-sheet-close aria-label="Close menu"
+                        class="grid size-10 cursor-pointer place-items-center rounded-full bg-ink/6 text-ink/70 transition-colors hover:bg-ink/10 hover:text-ink focus-visible:outline-2 focus-visible:outline-sun-500">
+                    <i class="fas fa-xmark text-lg"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+            {{-- Who is signed in, on the municipal green. --}}
+            <div class="relative isolate flex items-center gap-4 overflow-hidden rounded-2xl bg-forest-900 p-4 text-cream shadow-lg shadow-forest-950/20">
+                <div class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_85%_30%,rgb(121_239_115/.22),transparent_55%)]"></div>
+                <img src="{{ $accountPhoto }}" alt="" class="size-14 shrink-0 rounded-full object-cover ring-2 ring-cream/80">
+                <div class="min-w-0">
+                    <p class="truncate font-display text-lg font-semibold leading-tight">{{ $accountName }}</p>
+                    <p class="truncate text-sm text-cream/75">{{ $accountRole }}</p>
+                </div>
+            </div>
+
+            <h3 class="mt-6 mb-3 text-[11px] font-semibold tracking-[.14em] text-ink/50 uppercase">Pages</h3>
+            <ul class="grid grid-cols-4 gap-x-2 gap-y-4 rounded-2xl bg-surface p-3 shadow-sm">
+                @foreach(more_menu($menu, $bottomNav) as $page)
+                    <li>
+                        <a href="{{ $page['url'] }}" @if($page['active']) aria-current="page" @endif
+                           class="group flex flex-col items-center gap-1.5 rounded-xl p-1 text-center transition-transform duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-sun-500 [-webkit-tap-highlight-color:transparent]">
+                            <span class="grid size-14 place-items-center rounded-2xl text-xl transition-shadow {{ $page['tone'] }} {{ $page['active'] ? 'ring-2 ring-forest-600 ring-offset-2 ring-offset-surface' : 'group-hover:shadow-md' }}">
+                                <i class="{{ $page['icon'] }}"></i>
+                            </span>
+                            <span class="line-clamp-2 text-[11.5px] leading-tight font-semibold {{ $page['active'] ? 'text-forest-800' : 'text-ink/80' }}">{{ $page['label'] }}</span>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+
+            <form action="{{ route('logout') }}" method="POST" class="mt-5">
+                @csrf
+                <button type="submit"
+                        class="flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-red-700/20 bg-surface font-semibold text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-sun-500">
+                    <i class="fas fa-power-off"></i> Sign out
+                </button>
+            </form>
+        </div>
+    </div>
+</dialog>
 
 {{-- Privacy notice (layouts/app-privacy). The consent version is shown on
      every page until answered and cannot be dismissed, only accepted or

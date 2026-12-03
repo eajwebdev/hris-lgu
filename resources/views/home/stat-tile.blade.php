@@ -15,13 +15,14 @@
     };
 @endphp
 <{{ $tag }} @if($href) href="{{ $href }}" @endif
-    class="group relative flex min-h-29 items-center gap-4 rounded-2xl border border-line bg-surface p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-forest-600/25 hover:shadow-md focus-visible:outline-2 focus-visible:outline-sun-500">
-    <span class="grid size-14 shrink-0 place-items-center rounded-xl text-xl {{ $tone[0] }}">
+    class="group relative flex min-w-0 flex-col items-start gap-2.5 rounded-2xl border border-line bg-surface p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:border-forest-600/25 hover:shadow-md active:scale-[.98] focus-visible:outline-2 focus-visible:outline-sun-500 sm:min-h-29 sm:flex-row sm:items-center sm:gap-4 sm:p-4">
+    {{-- A phone stacks the icon over the figures, two tiles to a row. --}}
+    <span class="grid size-10 shrink-0 place-items-center rounded-xl text-base sm:size-14 sm:text-xl {{ $tone[0] }}">
         <i class="fas {{ $icon }}"></i>
     </span>
     <div class="min-w-0 flex-1">
         <p class="truncate text-[13px] text-ink/60">{{ $label }}</p>
-        <p class="mt-0.5 font-display text-3xl font-bold leading-none tracking-tight tabular-nums">{{ number_format($value) }}</p>
+        <p class="mt-0.5 font-display text-[1.75rem] font-bold leading-none tracking-tight tabular-nums sm:text-3xl">{{ number_format($value) }}</p>
         <p class="mt-1 truncate text-xs text-ink/50">{{ $note }}</p>
     </div>
     <svg viewBox="0 0 66 38" class="mt-8 hidden h-10 w-16 shrink-0 overflow-visible 2xl:block" role="img" aria-label="{{ $caption }}">

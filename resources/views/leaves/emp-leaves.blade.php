@@ -114,10 +114,10 @@
                                     <tr id="tr-{{ $leave->id }}" data-row
                                         data-search="{{ strtolower($month . ' ' . $leave->remarks . ' ' . $entered . ' ' . $kinds[$kind][0]) }}"
                                         data-credit-id="{{ $leave->id }}" data-credit-kind="{{ $kind }}"
-                                        data-credit-summary="{{ $kinds[$kind][0] }}, {{ $month }}: SL {{ $leave->earn_sl }}, VL {{ $leave->earn_vl }}"
+                                        data-credit-summary="{{ $kinds[$kind][0] }}, {{ $month }}: SL {{ leave_days($leave->earn_sl) }}, VL {{ leave_days($leave->earn_vl) }}"
                                         class="transition-colors hover:bg-paper/70">
-                                        <td class="px-4 py-3 pl-5 text-right tabular-nums">{{ $leave->earn_sl }}</td>
-                                        <td class="px-4 py-3 text-right tabular-nums">{{ $leave->earn_vl }}</td>
+                                        <td class="px-4 py-3 pl-5 text-right tabular-nums">{{ leave_days($leave->earn_sl) }}</td>
+                                        <td class="px-4 py-3 text-right tabular-nums">{{ leave_days($leave->earn_vl) }}</td>
                                         <td class="px-4 py-3 whitespace-nowrap">
                                             <p>{{ $month }}</p>
                                             @if($entered)

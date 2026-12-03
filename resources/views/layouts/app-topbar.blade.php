@@ -30,6 +30,13 @@
         <i class="fas fa-bars"></i>
     </button>
 
+    {{-- Phones and tablets: with the sidebar tucked away, the seal and name
+         stand at the top instead, and lead home. --}}
+    <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center gap-2 rounded-xl pr-2 focus-visible:outline-2 focus-visible:outline-sun-500 lg:hidden">
+        <img src="{{ asset('Uploads/logo.png') }}" alt="" class="size-9 shrink-0 drop-shadow" width="36" height="36">
+        <span class="font-display text-lg font-semibold tracking-tight text-white [text-shadow:0_1px_2px_rgb(0_0_0/.35)]">HRIS</span>
+    </a>
+
     <label class="relative ml-1 hidden min-w-0 max-w-md flex-1 md:block">
         <span class="sr-only">Search the HRIS</span>
         <i class="fas fa-magnifying-glass pointer-events-none absolute top-1/2 left-5 -translate-y-1/2 text-forest-900"></i>

@@ -10,7 +10,9 @@
  */
 @import "tailwindcss" source(none);
 @import "./tokens.css";
+@import "./motion.css";
 @source "../views";
+@source "../../app/Helpers/helpers.php";
 
 /* ---------------------------------------------------------------------------
    Things Tailwind does not own

@@ -1,0 +1,130 @@
+/*
+ * Moving between pages, for both shells (imported by app.css and shell.css).
+ *
+ * Cross-document view transitions: the browser keeps the old page on screen
+ * until the new one is ready, then fades it out while the new page rises in.
+ * The top bar, the sidebar and the phone's bottom bar are named, so they stay
+ * put instead of flashing with the page. Browsers without view transitions
+ * simply navigate as before.
+ *
+ * Unlayered on purpose: shell.css scopes its utilities, and these rules have
+ * to reach the frame on both shells.
+ */
+@view-transition {
+    navigation: auto;
+}
+
+#appTopbar { view-transition-name: hris-topbar; }
+#appSidebar { view-transition-name: hris-sidebar; }
+#bottomNav { view-transition-name: hris-bottom-nav; }
+
+::view-transition-old(root) {
+    animation: 140ms ease-out both hris-page-out;
+}
+
+::view-transition-new(root) {
+    animation: 280ms cubic-bezier(.2, .8, .2, 1) 40ms both hris-page-in;
+}
+
+::view-transition-group(hris-topbar),
+::view-transition-group(hris-sidebar),
+::view-transition-group(hris-bottom-nav) {
+    animation-duration: 0s;
+}
+
+@keyframes hris-page-out {
+    to { opacity: 0; }
+}
+
+@keyframes hris-page-in {
+    from { opacity: 0; transform: translateY(12px); }
+}
+
+/* The thin line along the top while the next page is on its way: shown by
+   the shell script the moment a link or form is used, so a slow page still
+   answers the tap at once. */
+#navProgress {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 70;
+    height: 3px;
+    pointer-events: none;
+    background: linear-gradient(90deg, #79ef73, #f5b82e);
+    box-shadow: 0 0 8px rgb(121 239 115 / .6);
+    transform: scaleX(0);
+    transform-origin: left;
+    opacity: 0;
+    transition: opacity 200ms ease;
+}
+
+#navProgress[data-active] {
+    opacity: 1;
+    animation: hris-progress 8s cubic-bezier(.08, .75, .2, 1) forwards;
+}
+
+@keyframes hris-progress {
+    from { transform: scaleX(.04); }
+    to { transform: scaleX(.94); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
+
+    #navProgress[data-active] {
+        animation: none;
+        transform: scaleX(.6);
+    }
+}
+
+/* The phone's "More" sheet (layouts/app-frame): up from the bottom on open,
+   back down on close (the shell script sets data-closing, then closes). */
+#moreSheet[open] {
+    animation: hris-sheet-up 340ms cubic-bezier(.2, .9, .25, 1);
+    transition: transform 200ms ease-out;
+}
+
+#moreSheet[open]::backdrop {
+    animation: hris-fade-in 260ms ease-out;
+}
+
+#moreSheet[data-closing] {
+    animation: hris-sheet-down 220ms cubic-bezier(.4, 0, 1, 1) forwards;
+}
+
+#moreSheet[data-closing]::backdrop {
+    animation: hris-fade-out 220ms ease-in forwards;
+}
+
+/* The page stays put behind the sheet. */
+html:has(#moreSheet[open]) {
+    overflow: hidden;
+}
+
+@keyframes hris-sheet-up {
+    from { transform: translateY(100%); }
+}
+
+@keyframes hris-sheet-down {
+    to { transform: translateY(100%); }
+}
+
+@keyframes hris-fade-in {
+    from { opacity: 0; }
+}
+
+@keyframes hris-fade-out {
+    to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #moreSheet[open],
+    #moreSheet[open]::backdrop,
+    #moreSheet[data-closing],
+    #moreSheet[data-closing]::backdrop {
+        animation: none;
+    }
+}

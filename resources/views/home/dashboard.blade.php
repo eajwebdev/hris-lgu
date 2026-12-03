@@ -12,14 +12,14 @@
 @section('hero')
     <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div>
-            <h1 class="max-w-lg font-display text-4xl/[.93] font-bold tracking-tight sm:text-5xl/[.92]">
+            <h1 class="max-w-lg font-display text-[2rem]/[.95] font-bold tracking-tight sm:text-5xl/[.92]">
                 Maayong adlaw,<br><span class="text-[#79ef73]">{{ $guard === 'employee' ? $viewerFirstName : 'System' }}.</span>
             </h1>
-            <p class="mt-3 max-w-md text-base/relaxed text-white/90 sm:text-lg/relaxed">
+            <p class="mt-2 max-w-md text-sm/relaxed text-white/90 sm:mt-3 sm:text-lg/relaxed">
                 Human Resource Information System<br>Municipality of Mabinay
             </p>
         </div>
-        <p class="inline-flex items-center gap-3 rounded-xl bg-forest-950/75 px-4 py-3 font-semibold shadow-lg backdrop-blur [text-shadow:none]">
+        <p class="inline-flex items-center gap-2.5 rounded-xl bg-forest-950/75 px-3 py-2 text-[13px] font-semibold shadow-lg backdrop-blur [text-shadow:none] sm:gap-3 sm:px-4 sm:py-3 sm:text-sm">
             <i class="fas fa-calendar-days"></i>{{ now('Asia/Manila')->format('D, M d, Y') }}
         </p>
     </div>
@@ -219,7 +219,9 @@
         ];
     @endphp
 
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    {{-- Two to a row even on a phone: one tile per row took a screen for
+         three numbers. --}}
+    <div class="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
         @foreach($stats as $stat)
             @include('home.stat-tile', $stat)
         @endforeach

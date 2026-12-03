@@ -27,7 +27,9 @@
  */
 @import "tailwindcss/theme.css" layer(theme) theme(inline);
 @import "./tokens.css" theme(inline static);
+@import "./motion.css";
 @source "../views";
+@source "../../app/Helpers/helpers.php";
 
 @media important {
     @scope (.hris-shell) to (.hris-page) {

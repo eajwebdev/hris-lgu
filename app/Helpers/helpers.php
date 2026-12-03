@@ -217,6 +217,63 @@ if (!function_exists('bottom_nav')) {
     }
 }
 
+if (!function_exists('more_menu')) {
+    /**
+     * The tiles of the phone's "More" sheet (layouts/app-frame): every page in
+     * the menu that is not already a tab of the bottom bar, submenus opened
+     * out into tiles of their own (a tile has nowhere to unfold one). Each
+     * gets a colour from a fixed set, in menu order, so a page keeps its
+     * colour from one visit to the next.
+     *
+     * @param  array  $menu  The result of sidebar_menu()
+     * @param  array  $bottomNav  The result of bottom_nav()
+     * @return array<int, array{label: string, url: string, icon: string, active: bool, tone: string}>
+     */
+    function more_menu(array $menu, array $bottomNav): array
+    {
+        $onTabs = array_column($bottomNav['items'], 'url');
+
+        // Submenu entries carry no icon of their own.
+        $childIcons = [
+            'Positions & Vacancies' => 'fas fa-briefcase',
+            'Applications'          => 'fas fa-file-lines',
+            'Interview Assessment'  => 'fas fa-comments',
+            'Selection Board'       => 'fas fa-people-group',
+        ];
+
+        $tones = [
+            'bg-amber-100 text-amber-700', 'bg-slate-100 text-slate-600', 'bg-purple-100 text-purple-600',
+            'bg-rose-100 text-rose-600', 'bg-orange-100 text-orange-600', 'bg-indigo-100 text-indigo-600',
+            'bg-sky-100 text-sky-600', 'bg-emerald-100 text-emerald-700', 'bg-violet-100 text-violet-600',
+            'bg-teal-100 text-teal-700', 'bg-blue-100 text-blue-600', 'bg-lime-100 text-lime-700',
+        ];
+
+        $tiles = [];
+        foreach ($menu as $section) {
+            foreach ($section['items'] as $item) {
+                $entries = $item['children']
+                    ? array_map(fn ($child) => $child + ['icon' => $childIcons[$child['label']] ?? $item['icon']], $item['children'])
+                    : [$item];
+
+                foreach ($entries as $entry) {
+                    if (in_array($entry['url'], $onTabs, true)) {
+                        continue;
+                    }
+                    $tiles[] = [
+                        'label'  => $entry['label'],
+                        'url'    => $entry['url'],
+                        'icon'   => $entry['icon'],
+                        'active' => (bool) $entry['active'],
+                        'tone'   => $tones[count($tiles) % count($tones)],
+                    ];
+                }
+            }
+        }
+
+        return $tiles;
+    }
+}
+
 if (!function_exists('shell_account')) {
     /**
      * What the signed-in shell shows about the account — photo, name, role —
@@ -504,6 +561,17 @@ if (!function_exists('pds_sections')) {
         }
 
         return $sections;
+    }
+}
+
+if (!function_exists('leave_days')) {
+    /**
+     * A leave balance or credit as people write it: 15, 1.25, 0.042. The
+     * columns keep three decimals, so the raw figure reads 15.000.
+     */
+    function leave_days($value): string
+    {
+        return rtrim(rtrim(number_format((float) $value, 3, '.', ''), '0'), '.');
     }
 }
 

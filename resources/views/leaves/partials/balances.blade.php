@@ -56,11 +56,11 @@
         <dl class="mt-2 grid grid-cols-2 gap-2">
             <div class="rounded-xl bg-forest-100 p-3">
                 <dt class="text-xs text-forest-800">Vacation Leave</dt>
-                <dd class="mt-0.5 font-display text-2xl font-semibold tracking-tight" id="b-vl">{{ $employee->vl }}</dd>
+                <dd class="mt-0.5 font-display text-2xl font-semibold tracking-tight" id="b-vl">{{ leave_days($employee->vl) }}</dd>
             </div>
             <div class="rounded-xl bg-forest-100 p-3">
                 <dt class="text-xs text-forest-800">Sick Leave</dt>
-                <dd class="mt-0.5 font-display text-2xl font-semibold tracking-tight" id="b-sl">{{ $employee->sl }}</dd>
+                <dd class="mt-0.5 font-display text-2xl font-semibold tracking-tight" id="b-sl">{{ leave_days($employee->sl) }}</dd>
             </div>
         </dl>
 
@@ -68,7 +68,7 @@
             @foreach($otherBalances as $column => [$balanceLabel, $balanceId])
                 <div class="flex items-baseline justify-between gap-4 py-2">
                     <dt class="text-ink/75">{{ $balanceLabel }}</dt>
-                    <dd class="font-semibold tabular-nums" id="{{ $balanceId }}">{{ $employee->{$column} ?? 0 }}</dd>
+                    <dd class="font-semibold tabular-nums" id="{{ $balanceId }}">{{ leave_days($employee->{$column} ?? 0) }}</dd>
                 </div>
             @endforeach
         </dl>

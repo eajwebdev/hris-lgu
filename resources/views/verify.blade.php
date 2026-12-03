@@ -27,7 +27,7 @@
 
     <style>
         body {
-            background-image: url('{{ asset('template/img/login-bg.jpg') }}');
+            background-image: url('{{ asset('images/mabinay-hall-wide.png') }}');
             background-size: cover;
             background-position: center;
         }

@@ -206,7 +206,7 @@
             @foreach($otherBalances as $column => [$balanceLabel, $balanceId])
                 <div class="flex items-center justify-between gap-4 py-2">
                     <label for="balance-{{ $column }}">{{ $balanceLabel }}</label>
-                    <input type="number" id="balance-{{ $column }}" name="{{ $column }}" value="{{ $employee->{$column} }}"
+                    <input type="number" id="balance-{{ $column }}" name="{{ $column }}" value="{{ leave_days($employee->{$column}) }}"
                            step="0.001" min="0" max="30" placeholder="0"
                            data-balance-column="{{ $column }}" data-balance-figure="{{ $balanceId }}"
                            class="h-9 w-24 rounded-lg border border-line bg-paper px-2 text-center text-ink tabular-nums outline-none transition-shadow focus:border-forest-600 focus:bg-surface focus:ring-4 focus:ring-forest-600/15">
@@ -387,8 +387,8 @@
         fetch(deleteUrl.replace(':id', encodeURIComponent(row.dataset.creditId)), { method: 'POST', headers: jsonHeaders })
             .then(function (response) { return response.ok ? response.json() : Promise.reject(); })
             .then(function (response) {
-                document.getElementById('b-vl').textContent = response.vl;
-                document.getElementById('b-sl').textContent = response.sl;
+                document.getElementById('b-vl').textContent = String(Number(response.vl));
+                document.getElementById('b-sl').textContent = String(Number(response.sl));
                 row.remove();
                 ledger.hrisList.render();
                 hrisToast('success', 'Entry deleted.');
