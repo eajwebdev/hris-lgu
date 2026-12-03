@@ -22,10 +22,13 @@
 @php
     $crumbs = breadcrumb_trail($menu);
     $isDashboard = request()->routeIs('dashboard');
+    $bottomNav = bottom_nav($menu);
 @endphp
 
-{{-- print: the frame is chrome; a printed page is only its body. --}}
-<div class="flex min-h-screen flex-col transition-[padding] duration-200 lg:pl-68 rail:pl-20 print:block print:min-h-0 print:pl-0">
+{{-- print: the frame is chrome; a printed page is only its body.
+     Below lg the bottom bar is fixed over the foot of the page, so the page
+     keeps that much clear beneath its footer. --}}
+<div class="flex min-h-screen flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] transition-[padding] duration-200 lg:pl-68 lg:pb-0 rail:pl-20 print:block print:min-h-0 print:pb-0 print:pl-0">
     {{-- The top bar stays pinned while the page scrolls under it. At the top
          of the page it is clear, sitting on the banner photo; once the page
          has scrolled the shell script marks it data-scrolled and it turns
@@ -106,6 +109,41 @@
     </footer>
 </div>
 
+{{-- Phones and tablets: a bottom bar instead of the sidebar. The everyday
+     pages are tabs (bottom_nav()); "More" slides the full sidebar in as the
+     drawer, which is also where everything else in the menu lives. Below the
+     drawer's backdrop (z-30), so an open drawer dims it with the page. --}}
+@php
+    $tab = 'flex h-full w-full cursor-pointer flex-col items-center justify-end gap-1 px-1 pb-2 text-[11px] leading-none font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sun-500';
+    $tabIdle = 'text-ink/55 hover:text-forest-900';
+    $tabOn = 'font-semibold text-forest-900';
+    $iconIdle = 'grid size-7 place-items-center text-[17px]';
+    // The current tab's icon rises out of the bar in a green disc; the ring
+    // in the bar's own colour cuts the notch around it.
+    $iconOn = 'grid size-13 -translate-y-3 place-items-center rounded-full bg-forest-900 text-lg text-cream shadow-lg shadow-forest-950/25 ring-4 ring-surface';
+@endphp
+<nav id="bottomNav" aria-label="Quick navigation"
+     class="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/.06)] lg:hidden print:hidden">
+    <ul class="mx-auto grid h-16 max-w-xl auto-cols-fr grid-flow-col">
+        @foreach($bottomNav['items'] as $item)
+            <li>
+                <a href="{{ $item['url'] }}" title="{{ $item['title'] }}" @if($item['active']) aria-current="page" @endif
+                   class="{{ $tab }} {{ $item['active'] ? $tabOn : $tabIdle }}">
+                    <span class="{{ $item['active'] ? $iconOn : $iconIdle }}"><i class="{{ $item['icon'] }}"></i></span>
+                    <span class="max-w-full truncate">{{ $item['short'] }}</span>
+                </a>
+            </li>
+        @endforeach
+        <li>
+            <button type="button" data-drawer-open aria-controls="appSidebar" aria-expanded="false"
+                    class="{{ $tab }} {{ $bottomNav['moreActive'] ? $tabOn : $tabIdle }}">
+                <span class="{{ $bottomNav['moreActive'] ? $iconOn : $iconIdle }}"><i class="fas fa-table-cells-large"></i></span>
+                <span>More</span>
+            </button>
+        </li>
+    </ul>
+</nav>
+
 {{-- Privacy notice (layouts/app-privacy). The consent version is shown on
      every page until answered and cannot be dismissed, only accepted or
      declined (declining signs the employee out); the other is the same
@@ -146,7 +184,7 @@
 @endphp
 {{-- Always present, even when empty: hrisToast() in the shell script adds
      to it for things that happen without a page load. --}}
-<div id="toasts" class="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-end gap-2 sm:inset-x-auto sm:right-6 sm:bottom-6">
+<div id="toasts" class="pointer-events-none fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-2 sm:inset-x-auto sm:right-6 lg:bottom-6">
     @foreach($toasts as $toast)
         <div data-toast role="{{ $toast['kind'] === 'error' ? 'alert' : 'status' }}"
              class="pointer-events-auto flex w-full items-start gap-3 rounded-xl px-4 py-3 shadow-lg shadow-forest-950/15 sm:w-96 {{ $toast['kind'] === 'error' ? 'bg-red-700 text-white' : 'bg-forest-900 text-cream dark:ring-1 dark:ring-cream/15' }}">

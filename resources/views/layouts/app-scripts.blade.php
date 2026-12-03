@@ -16,9 +16,21 @@
         try { localStorage.setItem('hris.sidebar', collapsed ? 'collapsed' : 'open'); } catch (e) {}
     }
 
+    // Below lg the toggle is hidden and the bottom bar's "More" opens the drawer.
+    var moreButton = document.querySelector('[data-drawer-open]');
+
     function setDrawer(open) {
         if (open) { root.dataset.drawer = 'open'; } else { delete root.dataset.drawer; }
+        if (moreButton) { moreButton.setAttribute('aria-expanded', open ? 'true' : 'false'); }
     }
+
+    if (moreButton) {
+        moreButton.addEventListener('click', function () { setDrawer(root.dataset.drawer !== 'open'); });
+    }
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && root.dataset.drawer === 'open') { setDrawer(false); }
+    });
 
     toggle.addEventListener('click', function () {
         if (desktop.matches) {

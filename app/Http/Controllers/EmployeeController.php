@@ -315,11 +315,36 @@ class EmployeeController extends Controller
         ]);
     }    
 
+    /**
+     * The employees columns an employee may change on their own Personal Data
+     * Sheet (emp/pds autosaves one at a time through employeeUpdate). Anything
+     * else, such as leave balances, salary, status, role or sign-in, is HR's.
+     */
+    private const SELF_EDITABLE_COLUMNS = [
+        'fname', 'mname', 'lname', 'prefix', 'suffix', 'title_prefix', 'sex',
+        'bdate', 'b_place', 'civil_status', 'height_cm', 'height_m', 'weight_kg', 'weight_lb', 'b_type',
+        'gsis', 'pagibig', 'philhealth', 'philsys', 'sss', 'tin', 'umid',
+        'citizenship', 'c_category', 'country', 'telephone', 'mobile',
+        'date_hired', 'position', 'emp_dept', 'supervisor',
+        'add_block', 'add_street', 'add_village', 'add_brgy', 'add_city', 'add_region', 'add_prov', 'add_zcode',
+        'padd_block', 'padd_street', 'padd_village', 'padd_brgy', 'padd_city', 'padd_region', 'padd_prov', 'padd_zcode',
+    ];
+
     public function employeeUpdate(Request $request)
     {
         $employee = Employee::findOrFail($request->id);
         $column = $request->column;
-    
+
+        // An employee edits only their own sheet, and only its own fields.
+        // This used to write any column on any employee, so an employee could
+        // set their own leave credits, salary or role.
+        if ($this->getGuard() !== 'web') {
+            $self = (int) optional(auth()->guard('employee')->user())->id === (int) $employee->id;
+            if (!$self || !in_array($column, self::SELF_EDITABLE_COLUMNS, true)) {
+                return response()->json(['error' => 'Only HR can change this.'], 403);
+            }
+        }
+
         if ($column == 'bdate') {
             $bdate = Carbon::parse($request->value);
             $age = $bdate->age;

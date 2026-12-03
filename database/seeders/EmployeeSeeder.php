@@ -164,8 +164,10 @@ class EmployeeSeeder extends Seeder
                     'stat_1'     => 1,              // active
                     'dpn'        => 0,              // privacy notice not yet accepted
                     'profile'    => 'default.png',
-                    'vl'         => 15,
-                    'sl'         => 15,
+                    // No leave credits yet: HR posts each employee's opening
+                    // balance under Leave Credits, which also logs it.
+                    'vl'         => 0,
+                    'sl'         => 0,
                     // Employee::boot() hashes this on `creating`.
                     'password'   => config('auth.default_password'),
                 ]);

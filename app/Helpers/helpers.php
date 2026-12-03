@@ -177,6 +177,46 @@ if (!function_exists('sidebar_menu')) {
     }
 }
 
+if (!function_exists('bottom_nav')) {
+    /**
+     * The tabs of the bottom bar that stands in for the sidebar on phones and
+     * tablets (layouts/app-frame): up to four plain entries from the menu,
+     * the everyday ones first. The rest of the menu sits behind "More", which
+     * slides the full sidebar in.
+     *
+     * Read off sidebar_menu(), so a tab exists only when the menu offers the
+     * page; if the account lacks one of the usual four (no Leave, say), the
+     * next menu entries fill the gap. Entries with a submenu are left to the
+     * sidebar: a tab has nowhere to unfold one.
+     *
+     * @param  array  $menu  The result of sidebar_menu()
+     * @return array{items: array<int, array>, moreActive: bool}
+     */
+    function bottom_nav(array $menu): array
+    {
+        $preferred = ['Dashboard', 'DTR', 'Employees', 'PDS', 'Leave'];
+        $short = ['Dashboard' => 'Home'];
+
+        $entries = collect($menu)->flatMap(fn ($section) => $section['items'])
+            ->reject(fn ($item) => $item['children'])
+            ->values();
+
+        $picked = $entries
+            ->filter(fn ($item) => in_array($item['label'], $preferred, true))
+            ->sortBy(fn ($item) => array_search($item['label'], $preferred, true))
+            ->take(4);
+
+        $picked = $picked->concat($entries->diffKeys($picked)->take(4 - $picked->count()))
+            ->map(fn ($item) => $item + ['short' => $short[$item['label']] ?? $item['label']])
+            ->values();
+
+        return [
+            'items'      => $picked->all(),
+            'moreActive' => !$picked->contains('active', true) && breadcrumb_trail($menu) !== [],
+        ];
+    }
+}
+
 if (!function_exists('shell_account')) {
     /**
      * What the signed-in shell shows about the account — photo, name, role —

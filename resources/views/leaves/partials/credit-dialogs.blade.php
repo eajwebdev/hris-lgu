@@ -26,6 +26,19 @@
             <button type="button" data-dialog-close aria-label="Close" class="{{ $closeButton }}"><i class="fas fa-xmark"></i></button>
         </div>
 
+        {{-- Employees start with no credits. Until HR enters what one had
+             already earned (from the old leave card), this offers it; after
+             that the starting balance is corrected from the credit history. --}}
+        @unless(\App\Models\LeaveCredit::where('empid', $employee->emp_ID)->where('stat', 0)->exists())
+            <label class="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-sun-500/40 bg-sun-50 px-3.5 py-2.5">
+                <input type="checkbox" name="starting" value="1" data-starting-toggle class="mt-0.5 size-4 shrink-0 accent-forest-600">
+                <span>
+                    <span class="font-medium">Starting balance</span>
+                    <span class="block text-xs text-ink/60">The Sick and Vacation Leave this employee already had before the HRIS, from their leave card. Entered once.</span>
+                </span>
+            </label>
+        @endunless
+
         <div class="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4" data-earned>
             <div>
                 <label for="creditAddDate" class="{{ $label }}">For the month of</label>
@@ -145,7 +158,7 @@
         @csrf
         <input type="hidden" name="empid" value="{{ $employee->id }}">
         <input type="hidden" name="lcid">
-        <input type="hidden" name="date" value="{{ \Carbon\Carbon::now()->format('Y-m') }}">
+        {{-- No date: a deduction keeps the month it was made in. --}}
 
         <div class="flex items-start justify-between gap-4">
             <h2 class="font-display text-xl font-semibold tracking-tight" id="deductEditTitle">Edit deduction</h2>
@@ -254,6 +267,29 @@
         });
     });
 
+    /* ---------------------------------------------------- starting balance */
+    // A starting balance is typed in as it stands on the leave card: no days
+    // of service, and no 30-day cap on the SL / VL.
+    var startingToggle = document.querySelector('[data-starting-toggle]');
+    if (startingToggle) {
+        startingToggle.addEventListener('change', function () {
+            var on = startingToggle.checked;
+            var form = startingToggle.form;
+            var days = form.elements['days'];
+
+            days.value = '';
+            days.required = !on;
+            days.readOnly = on;
+
+            ['sl', 'vl'].forEach(function (name) {
+                var input = form.elements[name];
+                input.value = '';
+                input.readOnly = !on;
+                if (on) { input.removeAttribute('max'); } else { input.setAttribute('max', '30'); }
+            });
+        });
+    }
+
     /* ------------------------------------------------------- other balances */
     document.querySelectorAll('[data-balance-column]').forEach(function (input) {
         input.addEventListener('change', function () {
@@ -304,7 +340,8 @@
                 form.elements['remarks'].value = entry.remarks || '';
                 if (row.dataset.creditKind === 'deduction') return;
 
-                form.elements['date'].value = entry.date || '';
+                // Stored as the first of the month; the field takes "YYYY-MM".
+                form.elements['date'].value = (entry.date || '').slice(0, 7);
                 form.elements['days'].value = entry.days;
 
                 // stat 0 is the starting balance.

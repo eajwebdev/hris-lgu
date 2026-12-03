@@ -24,8 +24,9 @@
     $barPanel  = 'fixed inset-x-3 top-20 z-40 overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-xl shadow-forest-950/10 sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2';
 @endphp
 <header class="flex h-19 shrink-0 items-center gap-2">
+    {{-- Desktop only: below lg the bottom bar's "More" opens the drawer. --}}
     <button type="button" id="sidebarToggle" aria-controls="appSidebar" aria-label="Toggle navigation"
-            class="-ml-1 grid size-10 cursor-pointer place-items-center rounded-xl text-lg text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-sun-500">
+            class="-ml-1 hidden size-10 lg:grid cursor-pointer place-items-center rounded-xl text-lg text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-sun-500">
         <i class="fas fa-bars"></i>
     </button>
 
