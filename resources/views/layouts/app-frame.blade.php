@@ -40,11 +40,14 @@
         @include('layouts.app-topbar')
     </div>
 
-    {{-- The hall, mayor cutout and green municipal panel share one banner. --}}
-    <section class="shell-banner relative isolate -mt-19 overflow-hidden bg-forest-900 text-white print:hidden {{ $isDashboard ? 'shell-banner--tall' : '' }}">
+    {{-- The hall stays continuous behind the municipal wash and mayor cutout. --}}
+    <section class="shell-banner relative isolate -mt-12 overflow-hidden bg-forest-900 text-white print:hidden {{ $isDashboard ? 'shell-banner--tall' : '' }}">
         <div class="shell-banner-photo pointer-events-none" style="background-image: url('{{ asset('images/mabinay-hall-wide.png') }}')"></div>
         <div class="shell-banner-wash pointer-events-none"></div>
-        <div class="shell-banner-graphic pointer-events-none" aria-hidden="true"></div>
+        <img src="{{ asset('Uploads/logo.png') }}" alt="" class="shell-banner-emblem pointer-events-none" aria-hidden="true">
+        <svg class="shell-banner-swoosh pointer-events-none" viewBox="0 0 1000 220" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M-20 164 C 160 246 320 188 500 198 S 770 225 1020 112" fill="none" stroke="currentColor" stroke-width="3" />
+        </svg>
         <img src="{{ asset('template/img/mayor.png') }}" alt="" width="1041" height="1044"
              class="shell-banner-mayor pointer-events-none" aria-hidden="true">
 
@@ -52,8 +55,19 @@
             <p class="shell-banner-date"><i class="fas fa-calendar-days" aria-hidden="true"></i>{{ now('Asia/Manila')->format('D, M d, Y') }}</p>
         @endif
 
-        <div class="shell-banner-content px-4 pt-22 pb-7 sm:px-6 lg:px-8">
-            @unless($isDashboard)
+        <div class="shell-banner-content px-4 pb-7 sm:px-6 lg:px-8 {{ $isDashboard ? 'pt-16 pb-6' : 'pt-18' }}">
+            @if($isDashboard)
+                <div class="shell-banner-brand">
+                    <div class="flex items-center gap-3">
+                        <img src="{{ asset('Uploads/logo.png') }}" alt="Municipality of Mabinay Official Seal" class="size-15 shrink-0 sm:size-16" width="64" height="64">
+                        <div class="min-w-0 leading-none">
+                            <span class="block font-display text-lg font-semibold sm:text-xl">LG Mabinay</span>
+                            <strong class="block font-display text-4xl font-bold tracking-tight sm:text-5xl">HRIS</strong>
+                        </div>
+                    </div>
+                    <p class="mt-2 text-sm leading-snug text-white/95 sm:text-[15px]">Human Resource Information System<br>Municipality of Mabinay</p>
+                </div>
+            @else
                 <nav aria-label="Breadcrumb" class="mb-2">
                     <ol class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-medium text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/.4)]">
                         <li class="shrink-0">
@@ -94,7 +108,7 @@
                         <h1 class="font-display text-3xl font-bold tracking-tight sm:text-4xl">{{ $title ?? (last($crumbs)['label'] ?? 'HRIS') }}</h1>
                     @endif
                 </div>
-            @endunless
+            @endif
         </div>
     </section>
 
