@@ -112,7 +112,7 @@
                             <td class="px-4 py-3 pr-5 align-top">
                                 <div class="flex justify-end gap-1">
                                     {{-- HR may take back a leave that went through. --}}
-                                    @if($isStaff && $leave->remarks_stat == 0)
+                                    @if($isStaff && auth()->guard('web')->user()?->canApproveLeave() && $leave->remarks_stat == 0)
                                         <button type="button" title="Cancel this leave" data-leave-reason="4" class="{{ $rowAction }} hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-500/10 dark:hover:text-red-300">
                                             <i class="fas fa-xmark"></i><span class="sr-only">Cancel this leave</span>
                                         </button>

@@ -255,8 +255,10 @@
                     <div style="position: relative;">
                         <div style="position: relative;">
                             <div style="font-size: 8px !important; margin-bottom: 0px; margin-top: 3px; margin-left: 14px;">
-                                <input type="checkbox" class="checkbox1" @if($leaveApplication->leave_purpose !== 7 && $leaveApplication->leave_purpose !== 8) checked @endif> Not Requested<br>
-                                <input type="checkbox" class="checkbox1" @if($leaveApplication->leave_purpose == 7 || $leaveApplication->leave_purpose == 8) checked @endif> Requested<br>                        
+                                {{-- leave_purpose is stored as text: compare as numbers, or "Not Requested" is always ticked as well. --}}
+                                @php $commuted = in_array((int) $leaveApplication->leave_purpose, [7, 8], true); @endphp
+                                <input type="checkbox" class="checkbox1" @if(!$commuted) checked @endif> Not Requested<br>
+                                <input type="checkbox" class="checkbox1" @if($commuted) checked @endif> Requested<br>                        
                                 <center>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="width: 94%; display: inline-block;  margin-bottom: -14px;  border-bottom: 1px solid black;"></span></center>
                                 @if($leaveApplication->emp_esign == 2)
                                     <img src="{{ $leaveApplication->employee_esign }}" class="signature" width="100" height="40" style="position: absolute; top: 15px; left: 50%; transform: translateX(-50%); z-index: 10;">
@@ -352,17 +354,29 @@
                 $totalsl = $leaveApplication->total_sl;
 
                 $totalremain = $leave_days - $leaveApplication->total_sl;
+
+                // 7.C is filled in only for a leave that went through; 7.D says
+                // why one did not: the Mayor / Vice Mayor's refusal, HR's, or HR
+                // cancelling it after approval. A refused or cancelled form used
+                // to read as approved.
+                $wentThrough = (int) $leaveApplication->remarks_stat === 0;
+                $refusal = match ((int) $leaveApplication->remarks_stat) {
+                    3 => (string) $leaveApplication->remarks_details1,
+                    1 => 'DISAPPROVED BY THE HRMO: ' . $leaveApplication->remarks_details,
+                    4 => 'CANCELLED BY THE HRMO: ' . $leaveApplication->remarks_details2,
+                    default => '',
+                };
             @endphp
             <tr>
                 <td colspan="3" class="bordered details vlt" style="height: 120px !important; border-right: none !important; border-bottom: none !important;">
                     <span>7.C APPROVED FOR:</span><br>
-                    <span style="width: 11.5%; margin-left: 20px; display: inline-block; text-align: center; border-bottom: 1px solid black;"><center><b>{{ $leave_days }}</b></center></span> days with pay <br>
-                    <span style="width: 11.5%; margin-left: 20px; display: inline-block; text-align: center; border-bottom: 1px solid black;"><center><b>{{ $leaveApplication->day_wpay }}</b></center></span> days without pay<br>
+                    <span style="width: 11.5%; margin-left: 20px; display: inline-block; text-align: center; border-bottom: 1px solid black;"><center><b>{{ $wentThrough ? $leave_days : '' }}</b></center></span> days with pay <br>
+                    <span style="width: 11.5%; margin-left: 20px; display: inline-block; text-align: center; border-bottom: 1px solid black;"><center><b>{{ $wentThrough ? $leaveApplication->day_wpay : '' }}</b></center></span> days without pay<br>
                     <span style="width: 11.5%; margin-left: 20px; display: inline-block; text-align: center; border-bottom: 1px solid black;"></span> others (Specify)<br>
                 </td>
                 <td colspan="3" class="bordered details vlt" style="height: 120px !important; border-left: none !important; border-bottom: none !important;">
                     @php
-                        $leaveDetail1 = explode(' ', strtoupper($leaveApplication->remarks_details1));
+                        $leaveDetail1 = explode(' ', strtoupper($refusal));
                     
                         $firstFiveWords1 = implode(' ', array_slice($leaveDetail1, 0, 5));
                     
@@ -373,9 +387,9 @@
                         $remainingWords1 = implode(' ', array_slice($leaveDetail1, 17));
                     @endphp
                     <span>7.D DISAPPROVED DUE TO:</span><br>
-                    <span style="width: 90%; margin-left: 20px; display: inline-block; text-align: left; border-bottom: 1px solid black;"><span style="color: white;">.</span> {{ ($firstFiveWords1 && $leaveApplication->remarks_stat1 !== 0) ? $firstFiveWords1 : '' }} {{ ($nextSixWords1 && $leaveApplication->remarks_stat1 !== 0) ? $nextSixWords1 : '' }}</span>
-                    <span style="width: 90%; margin-left: 20px; display: inline-block; text-align: left; border-bottom: 1px solid black;"><span style="color: white;">.</span> {{ ($thirdSixWords1 && $leaveApplication->remarks_stat1 !== 0) ? $thirdSixWords1 : '' }}</span>
-                    <span style="width: 90%; margin-left: 20px; display: inline-block; text-align: left; border-bottom: 1px solid black;"><span style="color: white;">.</span> {{ ($remainingWords1 && $leaveApplication->remarks_stat1 !== 0) ? $remainingWords1 : '' }}</span>
+                    <span style="width: 90%; margin-left: 20px; display: inline-block; text-align: left; border-bottom: 1px solid black;"><span style="color: white;">.</span> {{ ($firstFiveWords1 && $refusal !== '') ? $firstFiveWords1 : '' }} {{ ($nextSixWords1 && $refusal !== '') ? $nextSixWords1 : '' }}</span>
+                    <span style="width: 90%; margin-left: 20px; display: inline-block; text-align: left; border-bottom: 1px solid black;"><span style="color: white;">.</span> {{ ($thirdSixWords1 && $refusal !== '') ? $thirdSixWords1 : '' }}</span>
+                    <span style="width: 90%; margin-left: 20px; display: inline-block; text-align: left; border-bottom: 1px solid black;"><span style="color: white;">.</span> {{ ($remainingWords1 && $refusal !== '') ? $remainingWords1 : '' }}</span>
                 </td>
             </tr>
             <tr>

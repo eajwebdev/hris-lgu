@@ -56,12 +56,16 @@
          at the bottom does the switching. --}}
     <h2 class="{{ $heading }} mt-8">Details of leave</h2>
     <div class="mt-3 grid gap-x-6 gap-y-5 md:grid-cols-2">
-        <fieldset data-details-for="1">
+        {{-- Space-separated: Special Privilege Leave shares Vacation's details (6.B). --}}
+        <fieldset data-details-for="1 6">
             <legend class="text-xs font-medium text-ink/60">In case of Vacation / Special Privilege Leave</legend>
             <div class="mt-2 space-y-2">
                 <label class="{{ $option }}">
                     <input type="radio" name="leave_purpose" value="1" required disabled class="{{ $radio }}">
-                    <span class="font-medium">Within the Philippines</span>
+                    <span class="min-w-0 flex-1">
+                        <span class="font-medium">Within the Philippines (Specify)</span>
+                        <input type="text" name="leave_detail[]" autocomplete="off" readonly aria-label="Where in the Philippines" class="{{ $detail }}">
+                    </span>
                 </label>
                 <label class="{{ $option }}">
                     <input type="radio" name="leave_purpose" value="2" required disabled class="{{ $radio }}">
@@ -95,7 +99,10 @@
             <div class="mt-2 space-y-2">
                 <label class="{{ $option }}">
                     <input type="radio" name="leave_purpose" value="3" required disabled class="{{ $radio }}">
-                    <span class="font-medium">In Hospital (Specify Illness)</span>
+                    <span class="min-w-0 flex-1">
+                        <span class="font-medium">In Hospital (Specify Illness)</span>
+                        <input type="text" name="leave_detail[]" autocomplete="off" readonly aria-label="Illness (in hospital)" class="{{ $detail }}">
+                    </span>
                 </label>
                 <label class="{{ $option }}">
                     <input type="radio" name="leave_purpose" value="4" required disabled class="{{ $radio }}">
@@ -185,12 +192,12 @@
 
             // Vacation, Sick and Study each have their own pair of details...
             form.querySelectorAll('[data-details-for]').forEach(function (group) {
-                setGroup(group, group.dataset.detailsFor === chosen);
+                setGroup(group, group.dataset.detailsFor.split(' ').indexOf(chosen) !== -1);
             });
 
             // ...and every other type gets "Other purpose" instead, which
             // starts on "none".
-            var usesOther = ['1', '3', '8'].indexOf(chosen) === -1;
+            var usesOther = ['1', '3', '6', '8'].indexOf(chosen) === -1;
             setGroup(other, usesOther);
             none.checked = usesOther;
 
@@ -203,7 +210,7 @@
         });
     });
 
-    // Only one of the four detail boxes is ever sent filled in.
+    // Only one of the detail boxes is ever sent filled in.
     details.forEach(function (box) {
         box.addEventListener('input', function () {
             details.forEach(function (otherBox) { if (otherBox !== box) { otherBox.value = ''; } });

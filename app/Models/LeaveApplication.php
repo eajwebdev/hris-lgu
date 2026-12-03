@@ -86,4 +86,14 @@ class LeaveApplication extends Model
     //     return $this->hasMany(LeaveApplication::class, 'empid', 'emp_ID');
     // }
 
+
+    /**
+     * In progress and on HR's desk: days still to be checked (emp_esign 0) or
+     * signed by the employee and waiting on the HRMO (emp_esign 2). The HR
+     * dashboard used to count only the first.
+     */
+    public function scopeWaitingOnHr($query)
+    {
+        return $query->where('history', 1)->where('status', 1)->where('remarks_stat', 0)->whereIn('emp_esign', [0, 2]);
+    }
 }

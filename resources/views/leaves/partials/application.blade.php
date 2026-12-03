@@ -63,7 +63,9 @@
     // Mayor / Vice Mayor. Nobody's while HR is still checking the days.
     $turn = match (true) {
         $refusedAt !== null, !$reviewed, $leave->status >= 4 => null,
-        $leave->emp_esign == 1 => 0,
+        // Waiting on the employee only while it is still with HR: HR may have
+        // forwarded it on without the employee's signature.
+        $leave->emp_esign == 1 && $leave->status == 1 => 0,
         default => (int) $leave->status,
     };
     $forSigning = $leave->emp_esign == 2;
@@ -80,10 +82,12 @@
 
     // ---------------------------------------------------------- the employee
     $filing = [];
-    if ($isStaff && !$reviewed) {
-        $filing[] = ['kind' => 'days', 'label' => 'Check the days', 'icon' => 'fa-calendar-check', 'look' => 'primary'];
+    // HR checks the days, and checks them again after returning the
+    // application to the employee (leaveWpay works from the days applied for).
+    if ($mayApproveAsHr && $leave->status == 1 && $leave->emp_esign != 2 && $refusedAt === null) {
+        $filing[] = ['kind' => 'days', 'label' => $reviewed ? 'Check the days again' : 'Check the days', 'icon' => 'fa-calendar-check', 'look' => $reviewed ? 'quiet' : 'primary'];
     }
-    if (!$isStaff && $leave->employid == $me->id && $leave->emp_esign == 1) {
+    if (!$isStaff && $leave->employid == $me->id && $leave->emp_esign == 1 && $leave->status == 1) {
         $filing[] = $hasEsign
             ? $send('E-sign', 'fa-signature', 'primary', route('leaveApprove'), ['id' => $leave->id, 'by' => 0],
                 ['Sign this leave application?', 'Your e-signature goes on the form and it is sent to the HRMO.', 'Sign it'], 'Leave application signed.')
@@ -92,6 +96,10 @@
 
     // -------------------------------------------------------------- the HRMO
     $hrmo = [];
+    // HR may refuse at its own stop, with a reason; there used to be no button.
+    if ($mayApproveAsHr && $leave->status == 1 && $refusedAt === null) {
+        $hrmo[] = $disapprove(1);
+    }
     if ($mayApproveAsHr && $leave->status == 1 && $leave->remarks_stat != 1 && $forSigning) {
         $hrmo[] = $return(1, 'It goes back to the employee to be signed again.');
         $hrmo[] = $send('Approve', 'fa-check', 'primary', route('leaveApprove'), ['id' => $leave->id, 'by' => 1],
@@ -120,7 +128,8 @@
 
     // ------------------------------------------------ the Mayor / Vice Mayor
     $approving = [];
-    if ($isApprover && $leave->status == 3 && $leave->remarks_stat != 3) {
+    // Never on the official's own application.
+    if ($isApprover && !$own && $leave->status == 3 && $leave->remarks_stat != 3) {
         $approving = [
             $return(3, 'It goes back to the supervisor and the deducted leave credits are restored.'),
             $disapprove(3),
@@ -152,7 +161,7 @@
         $overall[] = $send('Forward to Mayor', 'fa-forward', 'quiet', route('leaveApprove'), ['id' => $leave->id, 'by' => 2],
             ['Forward this to the Mayor / Vice Mayor?', 'It skips the signatures still missing: ' . $recommend, 'Forward it'], 'Leave application forwarded.');
     }
-    if ($isStaff) {
+    if ($mayApproveAsHr) {
         $overall[] = $send('Cancel application', 'fa-xmark', 'danger', route('cancelLeave', $leave->id), [],
             ['Cancel this leave application?', 'It is deleted for good and any leave credits it took are given back; the employee would have to file it again.', 'Cancel the application', true], 'Leave application cancelled.');
     }

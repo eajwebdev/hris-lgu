@@ -126,7 +126,7 @@
             Head, Human Resource Management Office</p><br>
             <p class="f2">Approved:</p><br>
             <p class="f2"><b>{{ strtoupper($setting->mayor_fname) }} {{ isset($setting->mayor_mname) ? substr($setting->mayor_mname, 0, 1) : '' }} {{ strtoupper($setting->mayor_lname) }}</b><br>
-            Mayor</p>
+            {{ $setting->signatory_role ?? 'Mayor' }}</p>
         </div>
         <br>
         <img src="{{ pdf_image('Uploads/transmittal-footer.png') }}" alt="Header Image" width="100%">
@@ -143,7 +143,7 @@
             <br>
             <b>{{ strtoupper($setting->mayor_fname) }} {{ isset($setting->mayor_mname) ? substr($setting->mayor_mname, 0, 1) : '' }} {{ strtoupper($setting->mayor_lname) }}</b>
             <br>
-            Mayor</p>
+            {{ $setting->signatory_role ?? 'Mayor' }}</p>
         <p class="f2">Sir:</p>
         <p class="f2">The following are applications for leave from the HRIS as of {{ $formattedDateRange }} for approval.</p>
 

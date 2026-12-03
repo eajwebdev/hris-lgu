@@ -53,7 +53,7 @@
                 <input type="hidden" name="date">
                 <div class="mr-auto min-w-0 basis-56">
                     <h2 class="font-medium">Leave report</h2>
-                    <p class="text-ink/60">Everyone's applications filed between two dates.</p>
+                    <p class="text-ink/60">The transmittal to the Mayor: applications filed between two dates that are waiting on final approval.</p>
                 </div>
                 <div>
                     <label for="reportFrom" class="{{ $label }}">From</label>

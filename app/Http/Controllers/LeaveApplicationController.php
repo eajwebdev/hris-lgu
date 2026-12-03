@@ -63,6 +63,22 @@ class LeaveApplicationController extends Controller
         return response()->json(['success' => false, 'message' => $message], $status);
     }
 
+    /**
+     * Each action runs in one transaction with the application (and the
+     * employee whose credits it moves) locked, so a double-click or two people
+     * acting at once cannot take or give back the credits twice.
+     */
+    private function locked(callable $action)
+    {
+        return DB::transaction($action, 3);
+    }
+
+    /** Is the signed-in employee the applicant? Nobody signs their own leave. */
+    private function isApplicant(LeaveApplication $leave): bool
+    {
+        return $this->getGuard() === 'employee' && (string) $this->me()->emp_ID === (string) $leave->empid;
+    }
+
     /** May the signed-in HR account act at the HRMO stop? */
     private function isHr(): bool
     {
@@ -76,7 +92,7 @@ class LeaveApplicationController extends Controller
      */
     private function isSupervisorOf(LeaveApplication $leave, Employee $applicant): bool
     {
-        if ($this->getGuard() !== 'employee') {
+        if ($this->getGuard() !== 'employee' || (int) $this->me()->id === (int) $applicant->id) {
             return false;
         }
 
@@ -140,6 +156,50 @@ class LeaveApplicationController extends Controller
      * Credits come off when the supervisor signs (status 3). A supervisor's
      * refusal never took any — older rows marked it status 3 as well.
      */
+    /**
+     * The balance this application would overdraw if its credits came off now,
+     * or null when there is enough.
+     */
+    private function shortOfCredits(LeaveApplication $leave, Employee $employee): ?string
+    {
+        $need = [];
+        switch ((int) $leave->leave_type) {
+            case 1:
+            case 2:
+                $need = ['vl' => (float) $leave->less_vl];
+                break;
+            case 3:
+                $need = ['sl' => (float) $leave->less_sl, 'vl' => (float) $leave->less_vl];
+                break;
+            case 6:
+                $need = ['special_pl' => (float) $leave->days - (float) $leave->day_wpay];
+                break;
+            case 14:
+                $need = ['servcred_leave' => (float) $leave->days - (float) $leave->day_wpay];
+                break;
+            case 15:
+                $need = ['well_leave' => (float) $leave->days - (float) $leave->day_wpay];
+                break;
+        }
+
+        $names = ['vl' => 'Vacation Leave', 'sl' => 'Sick Leave', 'special_pl' => 'Special Privilege Leave',
+            'servcred_leave' => 'Vacation Service Credit', 'well_leave' => 'Wellness Leave'];
+        foreach ($need as $column => $days) {
+            if ($days > 0 && $days - (float) ($employee->{$column} ?? 0) > 0.0005) {
+                return $names[$column];
+            }
+        }
+
+        return null;
+    }
+
+    /** Is the applicant's supervisor also the Mayor or the Vice Mayor? */
+    private function supervisorApproves(LeaveApplication $leave): bool
+    {
+        return (int) $leave->supervisor === (int) $leave->approver
+            || (bool) Setting::first()?->isApprovingOfficial($leave->supervisor);
+    }
+
     private function creditsTaken(LeaveApplication $leave): bool
     {
         return (int) $leave->status >= 3 && (int) $leave->remarks_stat !== 2;
@@ -200,10 +260,19 @@ class LeaveApplicationController extends Controller
 
     public function LeaveAppCreate(Request $request)
     {
+        return $this->locked(fn () => $this->fileLeave($request));
+    }
+
+    private function fileLeave(Request $request)
+    {
         $request->validate([
             'empid' => 'required|exists:employees,emp_ID',
-            'date_range' => 'required|string',
-            'leave_type' => 'required|integer|between:1,15',
+            // "2026-12-14" or "2026-12-14 to 2026-12-15", as the form sends it;
+            // the form PDF and the transmittal parse it and failed on anything else.
+            'date_range' => ['required', 'string', 'regex:/^\d{4}-\d{2}-\d{2}( to \d{4}-\d{2}-\d{2})?$/'],
+            // The types the form offers. The others draw on balances the
+            // workflow does not track, so approving one deducted nothing.
+            'leave_type' => 'required|integer|in:1,2,3,6,14,15',
             'days' => 'required|numeric|gt:0',
             'date_filing' => 'nullable|date',
         ]);
@@ -220,7 +289,11 @@ class LeaveApplicationController extends Controller
             return redirect()->back()->with('error', 'This employee\'s employment status does not earn leave credits.');
         }
 
-        $checkleave = LeaveApplication::where('empid', $request->empid)->where('history', 1)->whereNotIn('status', [3, 4])->exists();
+        // Anything still in progress, including one waiting on the Mayor:
+        // two at once could each pass the balance check and together overdraw.
+        // The employee row is locked so a double submit cannot slip past this.
+        Employee::whereKey($employee->id)->lockForUpdate()->first();
+        $checkleave = LeaveApplication::where('empid', $request->empid)->where('history', 1)->exists();
         if ($checkleave) {
             return redirect()->back()->with('error', 'One Leave Application at a time');
         }
@@ -233,8 +306,8 @@ class LeaveApplicationController extends Controller
         // would have nowhere to go; it used to fail here with a server error.
         $setting = Setting::first();
         $hremp = $setting?->hr ? Employee::find($setting->hr) : null;
-        $approverId = $setting?->mayor ?: $setting?->vice_mayor;
-        $approver = $approverId ? Employee::find($approverId) : null;
+        $approver = ($setting?->mayor ? Employee::find($setting->mayor) : null)
+            ?? ($setting?->vice_mayor ? Employee::find($setting->vice_mayor) : null);
 
         if (!$hremp || !$approver) {
             return redirect()->back()->with('error', 'Leave approvals are not set up yet. HR has to choose the HR Head and the Mayor (or Vice Mayor) in Settings first.');
@@ -244,6 +317,9 @@ class LeaveApplicationController extends Controller
         $firstDetail = reset($leaveDetails) ?: null;
         $purpose = $request->leave_purpose ?: null;
 
+        // The settings row doubles as the lock that keeps two filings from
+        // taking the same number.
+        Setting::lockForUpdate()->first();
         $lastTransnum = (int) LeaveApplication::max(DB::raw('CAST(transnum AS UNSIGNED)'));
         $transnum = str_pad($lastTransnum + 1, 6, '0', STR_PAD_LEFT);
 
@@ -417,17 +493,22 @@ class LeaveApplicationController extends Controller
     /** HR's first look: holidays and days without pay, then to the employee to sign. */
     public function leaveWpay(Request $request)
     {
+        return $this->locked(fn () => $this->checkDays($request));
+    }
+
+    private function checkDays(Request $request)
+    {
         $request->validate([
             'id' => 'required|integer',
             'day_wpay' => 'required|numeric|min:0',
             'holiday' => 'required|numeric|min:0',
         ]);
 
-        if ($this->getGuard() !== 'web') {
-            return $this->deny('Only HR checks the days of a leave application.');
+        if (!$this->isHr()) {
+            return $this->deny('Only HR with the Leave right checks the days of a leave application.');
         }
 
-        $leaveApplication = LeaveApplication::find($request->id);
+        $leaveApplication = LeaveApplication::lockForUpdate()->find($request->id);
         if (!$leaveApplication) {
             return $this->deny('Leave application not found.', 404);
         }
@@ -467,6 +548,9 @@ class LeaveApplicationController extends Controller
         $sl = (float) ($employee->sl ?? 0);
 
         if ($leavetype == 3) {
+            // A negative sick balance has nothing to give; it must not inflate
+            // what is taken from vacation leave.
+            $sl = max(0, $sl);
             if ($daysdeduct > $sl) {
                 $remainingDays = $daysdeduct - $sl;
                 if ($remainingDays > $vl) {
@@ -511,6 +595,11 @@ class LeaveApplicationController extends Controller
 
     public function leaveApprove(Request $request)
     {
+        return $this->locked(fn () => $this->approve($request));
+    }
+
+    private function approve(Request $request)
+    {
         $request->validate([
             'id' => 'required|integer|exists:leave_applications,id',
             'by' => 'required|integer|min:0|max:3',
@@ -524,9 +613,13 @@ class LeaveApplicationController extends Controller
 
         $guard = $this->getGuard();
         $me = $this->me();
-        $leaveApplication = LeaveApplication::find($request->id);
-        $employee = Employee::where('emp_ID', $leaveApplication->empid)->first();
+        $leaveApplication = LeaveApplication::lockForUpdate()->find($request->id);
+        $employee = Employee::where('emp_ID', $leaveApplication->empid)->lockForUpdate()->first();
         $currdate1 = Carbon::now('Asia/Manila')->format('F j, Y h:i A');
+
+        if (!$employee) {
+            return $this->deny('The employee who filed this application is no longer on record.', 422);
+        }
 
         if ((int) $leaveApplication->history !== 1 || (int) $leaveApplication->remarks_stat !== 0) {
             return $this->deny('This leave application has already been decided.', 422);
@@ -537,7 +630,7 @@ class LeaveApplicationController extends Controller
             if ($guard !== 'employee' || (int) $me->id !== (int) $employee?->id) {
                 return $this->deny('Only the employee who filed it can sign this application.');
             }
-            if ((int) $leaveApplication->emp_esign !== 1) {
+            if ((int) $leaveApplication->emp_esign !== 1 || (int) $leaveApplication->status !== 1) {
                 return $this->deny('This application is not waiting on your signature.', 422);
             }
             if (blank($me->esign)) {
@@ -600,8 +693,19 @@ class LeaveApplicationController extends Controller
             if ($asSupervisor && (int) $me->id !== (int) $leaveApplication->supervisor) {
                 // The office OIC signs in the supervisor's place.
                 $leaveApplication->oic = $me->id;
-            } else {
+            } elseif ($asSupervisor || $this->supervisorApproves($leaveApplication)) {
+                // The supervisor, or HR recording the recommendation of a
+                // supervisor who is also the one giving final approval (the
+                // "Approve for the supervisor" button says so).
                 $leaveApplication->sup_sign = 2;
+            }
+            // HR forwarding it on otherwise signs for nobody: the form used to
+            // show the supervisor's signature although they never signed.
+
+            // The balance was checked when HR checked the days; credits can
+            // have changed since (a deduction, another application).
+            if ($short = $this->shortOfCredits($leaveApplication, $employee)) {
+                return $this->deny("Not enough {$short} left for this application any more. HR has to check the days again.", 422);
             }
 
             $this->applyCredits($leaveApplication, $employee, -1);
@@ -622,6 +726,11 @@ class LeaveApplicationController extends Controller
 
     public function leaveApprovePres(Request $request)
     {
+        return $this->locked(fn () => $this->approveFinal($request));
+    }
+
+    private function approveFinal(Request $request)
+    {
         $request->validate([
             'id'   => 'required|integer|exists:leave_applications,id',
             'by'   => 'required|integer|in:3', // only allow final approval
@@ -638,7 +747,11 @@ class LeaveApplicationController extends Controller
             ], 403);
         }
 
-        $leaveApplication = LeaveApplication::find($request->id);
+        $leaveApplication = LeaveApplication::lockForUpdate()->find($request->id);
+
+        if ($this->isApplicant($leaveApplication)) {
+            return $this->deny('You cannot give final approval to your own leave application.');
+        }
 
         if ((int) $leaveApplication->history !== 1 || (int) $leaveApplication->status !== 3 || (int) $leaveApplication->remarks_stat !== 0) {
             return $this->deny('This application is not waiting on final approval.', 422);
@@ -678,6 +791,11 @@ class LeaveApplicationController extends Controller
      */
     public function leaveDisapprove(Request $request)
     {
+        return $this->locked(fn () => $this->disapprove($request));
+    }
+
+    private function disapprove(Request $request)
+    {
         $request->validate([
             'id' => 'required|integer',
             'by' => 'required|integer|in:1,2,3,4',
@@ -685,7 +803,7 @@ class LeaveApplicationController extends Controller
             'day_wpay' => 'nullable|numeric',
         ]);
 
-        $leaveApplication = LeaveApplication::find($request->id);
+        $leaveApplication = LeaveApplication::lockForUpdate()->find($request->id);
         if (!$leaveApplication) {
             return response()->json([
                 'success' => false,
@@ -693,7 +811,7 @@ class LeaveApplicationController extends Controller
             ], 404);
         }
 
-        $employee = Employee::where('emp_ID', $leaveApplication->empid)->first();
+        $employee = Employee::where('emp_ID', $leaveApplication->empid)->lockForUpdate()->first();
         $currdate = Carbon::now('Asia/Manila')->toDateTimeString();
         $by = (int) $request->by;
         $inProgress = (int) $leaveApplication->history === 1 && (int) $leaveApplication->remarks_stat === 0;
@@ -722,7 +840,7 @@ class LeaveApplicationController extends Controller
                 break;
 
             case 3:
-                if ($this->approvingRole() === null) {
+                if ($this->approvingRole() === null || $this->isApplicant($leaveApplication)) {
                     return $this->deny('Only the Mayor or the Vice Mayor can disapprove at this stop.');
                 }
                 if (!$inProgress || (int) $leaveApplication->status !== 3) {
@@ -733,7 +851,7 @@ class LeaveApplicationController extends Controller
                 break;
 
             case 4:
-                if ($this->getGuard() !== 'web') {
+                if (!$this->isHr()) {
                     return $this->deny('Only HR can cancel an approved leave.');
                 }
                 if ((int) $leaveApplication->history !== 2 || (int) $leaveApplication->remarks_stat !== 0) {
@@ -773,12 +891,17 @@ class LeaveApplicationController extends Controller
      */
     public function leaveReturn(Request $request, $id = null)
     {
+        return $this->locked(fn () => $this->returnOneStop($request, $id));
+    }
+
+    private function returnOneStop(Request $request, $id = null)
+    {
         $request->validate([
             'to' => 'required|integer|min:1|max:3',
         ]);
 
         $id = $id ?? $request->id;
-        $leaveApplication = LeaveApplication::find($id);
+        $leaveApplication = LeaveApplication::lockForUpdate()->find($id);
 
         if (!$leaveApplication) {
             return response()->json([
@@ -791,15 +914,20 @@ class LeaveApplicationController extends Controller
             return $this->deny('This leave application has already been decided.', 422);
         }
 
-        $employee = Employee::where('emp_ID', $leaveApplication->empid)->first();
+        $employee = Employee::where('emp_ID', $leaveApplication->empid)->lockForUpdate()->first();
 
         switch ((int) $request->to) {
             case 1:
-                if ($this->getGuard() !== 'web') {
+                if (!$this->isHr()) {
                     return $this->deny('Only HR can return an application to the employee.');
                 }
                 if ((int) $leaveApplication->status !== 1) {
                     return $this->deny('This application is no longer with the HRMO.', 422);
+                }
+                // Returning for a new signature only makes sense once HR has
+                // checked the days; it used to skip that check altogether.
+                if ((int) $leaveApplication->emp_esign === 0) {
+                    return $this->deny('HR has to check the days first.', 422);
                 }
                 $leaveApplication->emp_esign = 1;
                 $leaveApplication->save();
@@ -828,7 +956,7 @@ class LeaveApplicationController extends Controller
                 break;
 
             case 3:
-                if ($this->approvingRole() === null) {
+                if ($this->approvingRole() === null || $this->isApplicant($leaveApplication)) {
                     return $this->deny('Only the Mayor or the Vice Mayor can return this application.');
                 }
                 if ((int) $leaveApplication->status !== 3) {
@@ -856,16 +984,21 @@ class LeaveApplicationController extends Controller
 
     public function leaveUndo(Request $request, $id = null)
     {
+        return $this->locked(fn () => $this->undo($request, $id));
+    }
+
+    private function undo(Request $request, $id = null)
+    {
         $request->validate([
             'to' => 'required|integer|min:1|max:3',
         ]);
 
-        if ($this->getGuard() !== 'web') {
+        if (!$this->isHr()) {
             return $this->deny('Only HR can move an application back.');
         }
 
         $id = $id ?? $request->id;
-        $leaveApplication = LeaveApplication::find($id);
+        $leaveApplication = LeaveApplication::lockForUpdate()->find($id);
 
         if (!$leaveApplication) {
             return response()->json([
@@ -880,20 +1013,42 @@ class LeaveApplicationController extends Controller
             return $this->deny('This application can no longer be moved back here.', 422);
         }
 
-        switch ((int) $request->to) {
-            case 1:
-                $leaveApplication->emp_esign = 1;
-                $leaveApplication->status = 1;
-                break;
-            case 2:
-                $leaveApplication->status = 1;
-                break;
-            case 3:
-                $leaveApplication->status = 2;
-                break;
+        // Undo only ever moves an application back, and never past HR's check
+        // of the days: to 1 the employee signs again, to 2 the HRMO approves
+        // again. It used to move one forward too (to 3), past the employee's
+        // signature and the HRMO.
+        $to = (int) $request->to;
+        $status = (int) $leaveApplication->status;
+        $esign = (int) $leaveApplication->emp_esign;
+
+        $allowed = match ($to) {
+            1 => $esign === 2,                      // signed: back to the employee
+            2 => $status === 2 && $esign === 2,     // HRMO approved: back to the HRMO
+            default => false,
+        };
+        if (!$allowed) {
+            return $this->deny('This application cannot be moved back to that step.', 422);
         }
 
+        if ($to === 1) {
+            $leaveApplication->emp_esign = 1;
+            $this->notifyEmployee($leaveApplication, $leaveApplication->empid, self::NOTIFY_TO_SIGN);
+        } else {
+            Notification::create([
+                'empid' => $leaveApplication->empid,
+                'lapp_id' => $leaveApplication->id,
+                'category' => 2,
+                'utype' => 'hr',
+                'module' => 'leave',
+            ]);
+        }
+        // Off the supervisor's desk, and the HRMO's signature with it.
+        $leaveApplication->status = 1;
+        $leaveApplication->hr_sign = null;
+        $leaveApplication->hr_sdate = null;
         $leaveApplication->save();
+
+        $this->markRead($leaveApplication, 'employee', [self::NOTIFY_SUPERVISOR]);
 
         return response()->json([
             'success' => true,
@@ -1004,22 +1159,29 @@ class LeaveApplicationController extends Controller
                 }
             ]);
 
-        $fileName = mt_rand(100000, 999999) . '_leave_application_' . $id . '.pdf';
-        $filePath = 'Leaveapplication/' . $fileName;
-        $storagePath = storage_path('app/public/' . $filePath);
-
-        if (!empty($leaveApplication->gen_app)) {
-            $oldFilePath = storage_path('app/public/' . $leaveApplication->gen_app);
-            if (file_exists($oldFilePath) && !is_dir($oldFilePath)) {
-                unlink($oldFilePath);
-            }
-        }
+        // Kept in private storage (storage/app/leave-forms): the form carries
+        // the salary and every signatory's e-signature. It used to sit under
+        // storage/app/public, downloadable by anyone who guessed the name.
+        // Read it through previewLeave, which checks who is asking.
+        $fileName = bin2hex(random_bytes(8)) . '_leave_application_' . $id . '.pdf';
+        $filePath = 'leave-forms/' . $fileName;
+        $storagePath = storage_path('app/' . $filePath);
 
         if (!file_exists(dirname($storagePath))) {
-            mkdir(dirname($storagePath), 0777, true);
+            mkdir(dirname($storagePath), 0775, true);
         }
 
+        // Written before the old copy goes, so a failure keeps the old one.
         $pdf->save($storagePath);
+
+        if (!empty($leaveApplication->gen_app)) {
+            // Older copies were saved under public storage.
+            foreach ([storage_path('app/' . $leaveApplication->gen_app), storage_path('app/public/' . $leaveApplication->gen_app)] as $oldFilePath) {
+                if ($oldFilePath !== $storagePath && is_file($oldFilePath)) {
+                    unlink($oldFilePath);
+                }
+            }
+        }
 
         // Saved through a plain query: the joined record carries the decoded
         // signatures and names, which are not columns of this table.
@@ -1134,12 +1296,10 @@ class LeaveApplicationController extends Controller
     {
         $leave = LeaveApplication::find($request->input('id'));
 
-        if ($leave && $leave->gen_app && $this->canView($leave)) {
-            $filePath = 'public/' . $leave->gen_app;
-
-            if (Storage::exists($filePath)) {
-                return response()->json(['path' => Storage::url($filePath)]);
-            }
+        // The form is no longer public: hand back the address that serves it
+        // after checking who is asking.
+        if ($leave && $this->canView($leave)) {
+            return response()->json(['path' => route('previewLeave', $leave->id)]);
         }
 
         return response()->json(['error' => 'PDF not found'], 404);
@@ -1156,24 +1316,28 @@ class LeaveApplicationController extends Controller
             return back()->with('error', 'Choose the dates for the leave report.');
         }
 
+        // Signed by the HR Head and the Mayor, or the Vice Mayor where no Mayor
+        // is chosen (filing allows either; this used to refuse the report).
         $setting = Setting::join('employees as hr', 'hr.id', '=', 'settings.hr')
-            ->join('employees as mayor', 'mayor.id', '=', 'settings.mayor')
+            ->leftJoin('employees as mayor', 'mayor.id', '=', 'settings.mayor')
+            ->leftJoin('employees as vice', 'vice.id', '=', 'settings.vice_mayor')
             ->select(
                 'settings.*',
                 'hr.lname as hr_lname',
                 'hr.fname as hr_fname',
                 'hr.mname as hr_mname',
                 'hr.suffix as hr_suffix',
-                'mayor.lname as mayor_lname',
-                'mayor.fname as mayor_fname',
-                'mayor.mname as mayor_mname',
-                'mayor.suffix as mayor_suffix'
+                DB::raw('IF(mayor.id IS NULL, vice.lname, mayor.lname) as mayor_lname'),
+                DB::raw('IF(mayor.id IS NULL, vice.fname, mayor.fname) as mayor_fname'),
+                DB::raw('IF(mayor.id IS NULL, vice.mname, mayor.mname) as mayor_mname'),
+                DB::raw('IF(mayor.id IS NULL, vice.suffix, mayor.suffix) as mayor_suffix'),
+                DB::raw("IF(mayor.id IS NULL, 'Vice Mayor', 'Mayor') as signatory_role"),
+                DB::raw('COALESCE(mayor.id, vice.id) as signatory_id')
             )
             ->first();
 
-        // The report is signed by the HR Head and the Mayor.
-        if (! $setting) {
-            return back()->with('error', 'Choose the HR Head and the Mayor in Settings before printing the leave report.');
+        if (! $setting || ! $setting->signatory_id) {
+            return back()->with('error', 'Choose the HR Head and the Mayor (or Vice Mayor) in Settings before printing the leave report.');
         }
 
         try {
@@ -1188,6 +1352,11 @@ class LeaveApplicationController extends Controller
             return back()->with('error', 'Those dates could not be read.');
         }
 
+        // "To" before "From" used to give an empty report.
+        if ($endDateObj->lt($startDateObj)) {
+            [$startDateObj, $endDateObj] = [$endDateObj, $startDateObj];
+        }
+
         if ($startDateObj->isSameDay($endDateObj)) {
             $formattedDateRange = $startDateObj->format('F j, Y');
         } elseif ($startDateObj->format('F Y') === $endDateObj->format('F Y')) {
@@ -1199,11 +1368,13 @@ class LeaveApplicationController extends Controller
         // The transmittal the Mayor ticks on paper: applications signed by the
         // supervisor and waiting on final approval (status 3), not refused.
         $applications = LeaveApplication::join('employees', 'leave_applications.empid', '=', 'employees.emp_ID')
-            ->whereDate('leave_applications.created_at', '>=', $startDateObj->toDateString())
-            ->whereDate('leave_applications.created_at', '<=', $endDateObj->toDateString())
+            // By the date filed, which is what the employee wrote on the form
+            // (HR may enter one filed on paper earlier), not when it was keyed in.
+            ->whereDate('leave_applications.date_filing', '>=', $startDateObj->toDateString())
+            ->whereDate('leave_applications.date_filing', '<=', $endDateObj->toDateString())
             ->where('leave_applications.status', 3)
             ->where(fn ($q) => $q->where('leave_applications.remarks_stat', 0)->orWhereNull('leave_applications.remarks_stat'))
-            ->orderBy('leave_applications.created_at', 'asc')
+            ->orderBy('leave_applications.date_filing', 'asc')
             ->select(
                 'leave_applications.*',
                 'employees.lname',
@@ -1273,18 +1444,23 @@ class LeaveApplicationController extends Controller
      */
     public function cancelLeave($id)
     {
-        if ($this->getGuard() !== 'web') {
+        return $this->locked(fn () => $this->cancel($id));
+    }
+
+    private function cancel($id)
+    {
+        if (!$this->isHr()) {
             return $this->deny('Only HR can cancel a leave application.');
         }
 
-        $leave = LeaveApplication::find($id);
+        $leave = LeaveApplication::lockForUpdate()->find($id);
 
         if ($leave) {
             if ((int) $leave->history !== 1) {
                 return $this->deny('A decided application is cancelled from History instead.', 422);
             }
 
-            $employee = Employee::where('emp_ID', $leave->empid)->first();
+            $employee = Employee::where('emp_ID', $leave->empid)->lockForUpdate()->first();
             if ($employee && $this->creditsTaken($leave)) {
                 $this->applyCredits($leave, $employee, +1);
             }

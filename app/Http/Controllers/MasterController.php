@@ -311,7 +311,7 @@ class MasterController extends Controller
             'hires'      => $hires->all(),
             'present'    => $present->all(),
             'absent'     => $absent->all(),
-            'leave'      => $queue(LeaveApplication::class, fn ($query) => $query->where('emp_esign', 0)->where('history', 1)->where('status', 1)),
+            'leave'      => $queue(LeaveApplication::class, fn ($query) => $query->waitingOnHr()),
             'eligibility' => $queue(Eligibility::class, $unreviewed),
             'experience' => $queue(WorkExperience::class, $unreviewed),
             'learning'   => $queue(LearningDev::class, $unreviewed),
@@ -326,7 +326,7 @@ class MasterController extends Controller
         $dtrCount = Dtr::whereDate('date', Carbon::now('Asia/Manila')->toDateString())->count();
         $chartEmployee = Employee::where('stat_1', 1)->get();
 
-        $leaveappCount = LeaveApplication::where('emp_esign', '=', 0)->where('history', 1)->where('status', 1)->count('empid');
+        $leaveappCount = LeaveApplication::waitingOnHr()->count();
         $eliCount = Eligibility::where('status', 0)->count();
         $workexpCount = WorkExperience::where('status', 0)->count();
         $learDevCount = LearningDev::where('status', 0)->count();

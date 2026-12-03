@@ -46,6 +46,8 @@
                         <form action="{{ route('leavesCreate') }}" method="POST" class="mt-6">
                             @csrf
                             <input type="hidden" name="empid" value="{{ $employee->id }}">
+                            {{-- The starting balance: no days of service behind it. --}}
+                            <input type="hidden" name="starting" value="1">
 
                             <div class="grid grid-cols-2 gap-4">
                                 <div>

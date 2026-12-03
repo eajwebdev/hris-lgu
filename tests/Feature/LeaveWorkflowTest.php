@@ -71,7 +71,7 @@ class LeaveWorkflowTest extends TestCase
     protected function tearDown(): void
     {
         foreach (LeaveApplication::whereNotNull('gen_app')->where('empid', $this->applicant->emp_ID ?? '')->pluck('gen_app') as $path) {
-            @unlink(storage_path('app/public/' . $path));
+            @unlink(storage_path('app/' . $path));
         }
 
         parent::tearDown();
